@@ -66,6 +66,12 @@ public class GoviewProjectItemResp implements Serializable {
     private String remarks;
 
     /**
+     * 发布版本号
+     */
+    @Schema(description = "发布版本号")
+    private Integer publishedVersion;
+
+    /**
      * 创建人 ID
      */
     @Schema(description = "创建人 ID")

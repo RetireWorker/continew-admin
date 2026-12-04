@@ -242,6 +242,8 @@ sa-token:
       - /*/*.css
       - /*/*.js
       - /websocket/**
+      # GoView 运行时接口：使用 Goview 短时令牌，由 GoviewAuthInterceptor 鉴权
+      - /goview/runtime/**
       # 本地存储资源
       - /file/**
 

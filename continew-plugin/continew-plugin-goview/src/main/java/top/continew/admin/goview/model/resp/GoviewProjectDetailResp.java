@@ -41,12 +41,6 @@ public class GoviewProjectDetailResp extends GoviewProjectItemResp {
     private String content;
 
     /**
-     * 发布版本号
-     */
-    @Schema(description = "发布版本号")
-    private Integer publishedVersion;
-
-    /**
      * 乐观锁版本（保存时原样回传）
      */
     @Schema(description = "乐观锁版本")

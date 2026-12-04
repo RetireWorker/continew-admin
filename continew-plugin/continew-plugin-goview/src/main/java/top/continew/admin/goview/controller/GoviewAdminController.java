@@ -112,6 +112,22 @@ public class GoviewAdminController {
     }
 
     /**
+     * 发布项目。
+     *
+     * @param id 项目 ID
+     */
+    @Operation(summary = "发布", description = "将草稿快照为已发布内容，发布版本号加一")
+    @SaCheckPermission("report:goview:publish")
+    @PostMapping("/projects/{id}/publish")
+    public void publish(@PathVariable Long id) {
+        GoviewPrincipal principal = this.adminPrincipal();
+        this.toBusiness(() -> {
+            goviewProjectService.publish(id, 1, principal);
+            return null;
+        });
+    }
+
+    /**
      * 取消发布项目。
      *
      * @param id 项目 ID

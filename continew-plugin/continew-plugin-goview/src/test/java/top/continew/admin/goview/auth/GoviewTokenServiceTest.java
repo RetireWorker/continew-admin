@@ -77,9 +77,9 @@ class GoviewTokenServiceTest {
         assertEquals("HS256", jwt.getAlgorithm());
         assertEquals(GoviewTokenService.AUDIENCE, jwt.getPayload(JWTPayload.AUDIENCE));
         assertEquals(String.valueOf(USER_ID), jwt.getPayload(JWTPayload.SUBJECT));
-        assertEquals(TENANT_ID, jwt.getPayload("tid"));
+        assertEquals(TENANT_ID, ((Number) jwt.getPayload("tid")).longValue());
         assertEquals("design", jwt.getPayload("scope"));
-        assertEquals(7L, jwt.getPayload("pid"));
+        assertEquals(7L, ((Number) jwt.getPayload("pid")).longValue());
         assertEquals(NOW.getEpochSecond(),
             ((Number) jwt.getPayload(JWTPayload.ISSUED_AT)).longValue());
         assertEquals(NOW.plusSeconds(TTL_SECONDS).getEpochSecond(),

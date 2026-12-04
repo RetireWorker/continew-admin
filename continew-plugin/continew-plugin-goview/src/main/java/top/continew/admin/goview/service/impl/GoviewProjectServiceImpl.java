@@ -116,7 +116,6 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
         GoviewProjectDO project = this.getOwnedProject(id, principal);
         GoviewProjectDetailResp resp = new GoviewProjectDetailResp();
         this.fillItem(resp, project);
-        resp.setPublishedVersion(project.getPublishedVersion());
         resp.setVersion(project.getVersion());
         resp.setContent(principal.scope() == GoviewScope.VIEW ? project
             .getPublishedContent() : project.getDraftContent());
@@ -231,6 +230,7 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
         resp.setState(project.getState());
         resp.setIndexImage(project.getIndexImage());
         resp.setRemarks(project.getRemarks());
+        resp.setPublishedVersion(project.getPublishedVersion());
         resp.setCreateUserId(String.valueOf(project.getCreateUser()));
         resp.setCreateTime(this.format(project.getCreateTime()));
         resp.setUpdateTime(this.format(project.getUpdateTime()));
