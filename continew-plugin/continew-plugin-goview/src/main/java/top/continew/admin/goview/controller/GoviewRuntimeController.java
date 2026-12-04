@@ -38,6 +38,7 @@ import top.continew.admin.goview.model.GoViewResult;
 import top.continew.admin.goview.model.req.GoviewProjectCreateReq;
 import top.continew.admin.goview.model.req.GoviewProjectEditReq;
 import top.continew.admin.goview.model.req.GoviewProjectPublishReq;
+import top.continew.admin.goview.model.resp.GoviewDatasetOptionResp;
 import top.continew.admin.goview.model.resp.GoviewProjectDetailResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.model.resp.GoviewUploadResp;
@@ -73,6 +74,7 @@ public class GoviewRuntimeController {
 
     private static final String PROJECT_ID = "projectId";
     private static final String DEFAULT_PAGE_SIZE = "12";
+    private static final String DEFAULT_OPTION_LIMIT = "50";
 
     private final GoviewProjectService goviewProjectService;
     private final GoviewDatasetService goviewDatasetService;
@@ -203,6 +205,23 @@ public class GoviewRuntimeController {
     public GoViewResult<GoviewUploadResp> upload(@RequestPart("object") MultipartFile object)
         throws IOException {
         return GoViewResult.ok(goviewProjectService.upload(object));
+    }
+
+    /**
+     * 查询设计器数据集下拉选项。
+     *
+     * @param keyword 编码或名称关键词
+     * @param limit   返回条数上限，默认 50、最大 100
+     * @return GoView 信封，{@code data} 为数据集选项
+     */
+    @Operation(summary = "查询数据集选项", description = "仅 design 令牌可用，返回编码、名称、行数上限与参数定义")
+    @ExcludeFromGlobalResponse
+    @GetMapping("/dataset/options")
+    public GoViewResult<List<GoviewDatasetOptionResp>> datasetOptions(
+        @RequestParam(required = false) String keyword,
+        @RequestParam(defaultValue = DEFAULT_OPTION_LIMIT) int limit) {
+        GoviewPrincipal principal = GoviewContextHolder.require();
+        return GoViewResult.ok(goviewDatasetService.listOptions(keyword, limit, principal));
     }
 
     /**

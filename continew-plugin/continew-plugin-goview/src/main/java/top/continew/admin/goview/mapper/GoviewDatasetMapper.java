@@ -25,6 +25,7 @@ import top.continew.admin.goview.model.entity.GoviewDatasetDO;
 import top.continew.starter.data.mapper.BaseMapper;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * GoView 数据集 Mapper
@@ -69,6 +70,32 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
         @Param("tenantId") Long tenantId,
         @Param("keywords") String keywords,
         @Param("datasourceId") Long datasourceId);
+
+    /**
+     * 查询设计器下拉所需的数据集选项，仅返回白名单列。
+     *
+     * @param tenantId 租户 ID
+     * @param status   启用状态值
+     * @param keyword  编码或名称关键词，为空时不筛选
+     * @param limit    返回条数上限
+     * @return 数据集选项
+     */
+    @Select("""
+        <script>
+        SELECT code, name, max_rows, params_json
+        FROM goview_dataset
+        WHERE tenant_id = #{tenantId} AND status = #{status} AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (code LIKE CONCAT('%', #{keyword}, '%')
+                 OR name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY update_time DESC, id DESC
+        LIMIT #{limit}
+        </script>
+        """)
+    List<GoviewDatasetDO> selectOptions(@Param("tenantId") Long tenantId,
+        @Param("status") Integer status, @Param("keyword") String keyword,
+        @Param("limit") int limit);
 
     /**
      * 根据 ID 查询数据集。

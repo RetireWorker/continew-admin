@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import top.continew.admin.common.constant.GlobalConstants;
 import top.continew.admin.common.enums.DisEnableStatusEnum;
 import top.continew.admin.goview.auth.GoviewPrincipal;
+import top.continew.admin.goview.auth.GoviewScope;
 import top.continew.admin.goview.exception.GoviewDataSourceConfigException;
 import top.continew.admin.goview.exception.GoviewException;
 import top.continew.admin.goview.mapper.GoviewDataSourceMapper;
@@ -37,6 +38,7 @@ import top.continew.admin.goview.model.query.GoviewDatasetQuery;
 import top.continew.admin.goview.model.req.GoviewDatasetParamReq;
 import top.continew.admin.goview.model.req.GoviewDatasetReq;
 import top.continew.admin.goview.model.req.GoviewDatasetUpdateReq;
+import top.continew.admin.goview.model.resp.GoviewDatasetOptionResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetPreviewResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetResp;
 import top.continew.admin.goview.service.GoviewDatasetService;
@@ -62,6 +64,7 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
 
     private static final long MAX_PAGE_SIZE = 100;
     private static final String EMPTY_PARAMS_JSON = "[]";
+    private static final int MAX_OPTION_LIMIT = 100;
 
     private final GoviewDatasetMapper baseMapper;
     private final GoviewDataSourceMapper dataSourceMapper;
@@ -178,6 +181,31 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
             }
             throw GoviewException.of(500, e.getMessage());
         }
+    }
+
+    @Override
+    public List<GoviewDatasetOptionResp> listOptions(String keyword, int limit,
+        GoviewPrincipal principal) {
+        if (principal.scope() != GoviewScope.DESIGN) {
+            throw GoviewException.of(403, "当前令牌不支持查询数据集选项");
+        }
+        String trimmedKeyword = StrUtil.trim(keyword);
+        int effectiveLimit = Math.min(Math.max(limit, 1), MAX_OPTION_LIMIT);
+        List<GoviewDatasetDO> datasets = baseMapper.selectOptions(principal.tenantId(),
+            DisEnableStatusEnum.ENABLE.getValue(), trimmedKeyword, effectiveLimit);
+        return datasets.stream().map(dataset -> {
+            GoviewDatasetOptionResp option = new GoviewDatasetOptionResp();
+            option.setCode(dataset.getCode());
+            option.setName(dataset.getName());
+            option.setMaxRows(dataset.getMaxRows());
+            try {
+                option.setParams(GoviewDatasetParamUtils.parse(dataset.getParamsJson()));
+            } catch (GoviewException e) {
+                log.warn("GoView 数据集参数配置不合法：datasetCode={}", dataset.getCode());
+                option.setParams(List.of());
+            }
+            return option;
+        }).toList();
     }
 
     private void fill(GoviewDatasetDO dataset, GoviewDatasetReq req) {

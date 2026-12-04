@@ -21,6 +21,7 @@ import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.model.query.GoviewDatasetQuery;
 import top.continew.admin.goview.model.req.GoviewDatasetReq;
 import top.continew.admin.goview.model.req.GoviewDatasetUpdateReq;
+import top.continew.admin.goview.model.resp.GoviewDatasetOptionResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetPreviewResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetResp;
 
@@ -95,5 +96,16 @@ public interface GoviewDatasetService {
      * @return 数据行
      */
     List<Map<String, Object>> executeRuntime(String code, Map<String, Object> params,
+        GoviewPrincipal principal);
+
+    /**
+     * 查询设计器数据集下拉选项。
+     *
+     * @param keyword   编码或名称关键词
+     * @param limit     返回条数上限
+     * @param principal 调用主体
+     * @return 数据集选项
+     */
+    List<GoviewDatasetOptionResp> listOptions(String keyword, int limit,
         GoviewPrincipal principal);
 }

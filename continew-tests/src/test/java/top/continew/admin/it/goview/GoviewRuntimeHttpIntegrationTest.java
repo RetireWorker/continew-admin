@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import top.continew.admin.common.enums.DisEnableStatusEnum;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
 import top.continew.admin.goview.auth.GoviewTokenService;
@@ -94,6 +95,7 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
 
     private MockMvc mockMvc;
     private final List<Long> createdProjectIds = new ArrayList<>();
+    private final List<Long> createdDatasetIds = new ArrayList<>();
     private boolean adminLoggedIn;
 
     @BeforeEach
@@ -119,6 +121,9 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
         }
         for (Long id : createdProjectIds) {
             jdbcTemplate.update("DELETE FROM goview_project WHERE id = ?", id);
+        }
+        for (Long id : createdDatasetIds) {
+            jdbcTemplate.update("DELETE FROM goview_dataset WHERE id = ?", id);
         }
     }
 
@@ -369,6 +374,161 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
             storage.setBucketName(originalBucketName);
             storageService.load(storage);
         }
+    }
+
+    /**
+     * design 令牌可读到本租户启用数据集的选项，且响应不含 SQL 与数据源实现细节
+     */
+    @Test
+    void datasetOptionsShouldReturnEnabledDatasetsWithoutImplementationDetails() throws Exception {
+        String suffix = String.valueOf(System.nanoTime());
+        String code = "opt_code_" + suffix;
+        String name = "选项数据集" + suffix;
+        this.createDataset(DEFAULT_TENANT_ID, code, name, DisEnableStatusEnum.ENABLE.getValue(),
+            "[{\"name\":\"startTime\",\"type\":\"date\",\"required\":true,\"defaultValue\":\"2026-01-01\"}]",
+            2000);
+        this.createDataset(DEFAULT_TENANT_ID, "disabled_" + suffix, "停用数据集" + suffix,
+            DisEnableStatusEnum.DISABLE.getValue(), null, 10);
+
+        HttpResult result = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix));
+
+        assertThat(result.status()).as("响应：%s", result.body()).isEqualTo(200);
+        assertThat(((Number) result.read("code")).intValue()).isEqualTo(200);
+        assertThat((String) result.read("message")).isEmpty();
+        List<?> data = (List<?>) result.read("data");
+        assertThat(data).hasSize(1);
+        Map<?, ?> option = (Map<?, ?>) data.get(0);
+        assertThat(option.keySet().stream().map(Object::toString).toList())
+            .containsExactlyInAnyOrder("code", "name", "maxRows", "params");
+        assertThat(option.get("code")).isEqualTo(code);
+        assertThat(option.get("name")).isEqualTo(name);
+        assertThat(((Number) option.get("maxRows")).intValue()).isEqualTo(2000);
+        List<?> params = (List<?>) option.get("params");
+        assertThat(params).hasSize(1);
+        Map<?, ?> param = (Map<?, ?>) params.get(0);
+        assertThat(param.keySet().stream().map(Object::toString).toList())
+            .containsExactlyInAnyOrder("name", "type", "required", "defaultValue");
+        assertThat(param.get("name")).isEqualTo("startTime");
+        assertThat(param.get("type")).isEqualTo("date");
+        assertThat(param.get("required")).isEqualTo(true);
+        assertThat(param.get("defaultValue")).isEqualTo("2026-01-01");
+        assertThat(result.body()).doesNotContain("sqlText", "datasourceId", "jdbcUrl", "SELECT 1",
+            "password");
+    }
+
+    /**
+     * view 令牌查询数据集选项回 HTTP 403
+     */
+    @Test
+    void datasetOptionsShouldRejectViewScope() throws Exception {
+        this.assertEnvelopeError(this.perform(this
+            .get(this.viewToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")), 403);
+    }
+
+    /**
+     * keyword 匹配编码或名称，trim 后为空则不过滤
+     */
+    @Test
+    void datasetOptionsShouldFilterByKeyword() throws Exception {
+        String suffix = String.valueOf(System.nanoTime());
+        String code = "filter_code_" + suffix;
+        String name = "过滤名称" + suffix;
+        this.createDataset(DEFAULT_TENANT_ID, code, name, DisEnableStatusEnum.ENABLE.getValue(),
+            null, 10);
+        this.createDataset(DEFAULT_TENANT_ID, "other_" + suffix, "无关名称" + suffix,
+            DisEnableStatusEnum.ENABLE.getValue(), null, 20);
+
+        HttpResult byCode = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", code));
+        assertThat(byCode.status()).isEqualTo(200);
+        assertThat((List<?>) byCode.read("data")).hasSize(1);
+        assertThat(((Map<?, ?>) ((List<?>) byCode.read("data")).get(0)).get("code"))
+            .isEqualTo(code);
+
+        HttpResult byName = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", "过滤名称"));
+        assertThat(byName.status()).isEqualTo(200);
+        assertThat((List<?>) byName.read("data")).hasSize(1);
+        assertThat(((Map<?, ?>) ((List<?>) byName.read("data")).get(0)).get("name"))
+            .isEqualTo(name);
+
+        HttpResult blank = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", "   "));
+        assertThat(blank.status()).isEqualTo(200);
+        assertThat((List<?>) blank.read("data")).hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    /**
+     * limit 默认 50、上限 100，超出上限按 100 处理
+     */
+    @Test
+    void datasetOptionsShouldApplyLimit() throws Exception {
+        String suffix = String.valueOf(System.nanoTime());
+        for (int i = 0; i < 3; i++) {
+            this.createDataset(DEFAULT_TENANT_ID, "limit_" + i + "_" + suffix,
+                "限额数据集" + i + suffix, DisEnableStatusEnum.ENABLE.getValue(), null, 10);
+        }
+
+        HttpResult limited = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix).queryParam("limit", 2));
+        assertThat(limited.status()).isEqualTo(200);
+        assertThat((List<?>) limited.read("data")).hasSize(2);
+
+        HttpResult defaultLimit = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix));
+        assertThat(defaultLimit.status()).isEqualTo(200);
+        assertThat((List<?>) defaultLimit.read("data")).hasSize(3);
+
+        HttpResult capped = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix).queryParam("limit", 1000));
+        assertThat(capped.status()).isEqualTo(200);
+        assertThat((List<?>) capped.read("data")).hasSize(3);
+    }
+
+    /**
+     * 跨租户数据集不可见，请求头中的租户 ID 不能改变令牌租户
+     */
+    @Test
+    void datasetOptionsShouldNotSeeOtherTenant() throws Exception {
+        String suffix = String.valueOf(System.nanoTime());
+        String otherCode = "other_tenant_" + suffix;
+        this.createDataset(OTHER_TENANT_ID, otherCode, "他租户数据集" + suffix,
+            DisEnableStatusEnum.ENABLE.getValue(), null, 10);
+        String ownCode = "own_tenant_" + suffix;
+        this.createDataset(DEFAULT_TENANT_ID, ownCode, "本租户数据集" + suffix,
+            DisEnableStatusEnum.ENABLE.getValue(), null, 10);
+
+        HttpResult result = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix));
+        assertThat(result.status()).as("响应：%s", result.body()).isEqualTo(200);
+        assertThat(result.body()).doesNotContain(otherCode).doesNotContain("他租户数据集");
+        assertThat(result.body()).contains(ownCode);
+
+        // 请求头中的租户 ID 不可信，伪造的租户头不能换取他租户数据
+        HttpResult spoofed = this.perform(this
+            .get(this.designToken(DEFAULT_TENANT_ID), RUNTIME + "/dataset/options")
+            .queryParam("keyword", suffix)
+            .header(TENANT_HEADER, String.valueOf(OTHER_TENANT_ID)));
+        assertThat(spoofed.body()).doesNotContain(otherCode).doesNotContain("他租户数据集");
+    }
+
+    private void createDataset(long tenantId, String code, String name, int status,
+        String paramsJson, int maxRows) {
+        long id = Math.abs(System.nanoTime());
+        jdbcTemplate.update("INSERT INTO goview_dataset (id, tenant_id, datasource_id, code, name, "
+            + "sql_text, params_json, max_rows, cache_seconds, status, create_user, create_time, deleted) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 0)", id, tenantId, 1L, code,
+            name, "SELECT 1", paramsJson, maxRows, 0, status, ADMIN_USER_ID);
+        createdDatasetIds.add(id);
     }
 
     private void assertEnvelopeError(HttpResult result, int expectedStatus) {
