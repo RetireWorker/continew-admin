@@ -24,6 +24,8 @@ import { Route as mainappDashboardWorkplaceRouteRouteImport } from './routes/(ma
 import { Route as mainappMonitorLogRouteRouteImport } from './routes/(main)/(app)/monitor/log/route'
 import { Route as mainappMonitorOnlineRouteRouteImport } from './routes/(main)/(app)/monitor/online/route'
 import { Route as mainappOpenAppRouteRouteImport } from './routes/(main)/(app)/open/app/route'
+import { Route as mainappReportsDatasetsRouteRouteImport } from './routes/(main)/(app)/reports/datasets/route'
+import { Route as mainappReportsDatasourcesRouteRouteImport } from './routes/(main)/(app)/reports/datasources/route'
 import { Route as mainappReportsDesignRouteRouteImport } from './routes/(main)/(app)/reports/design/route'
 import { Route as mainappReportsListRouteRouteImport } from './routes/(main)/(app)/reports/list/route'
 import { Route as mainappReportsViewRouteRouteImport } from './routes/(main)/(app)/reports/view/route'
@@ -120,6 +122,18 @@ const mainappOpenAppRouteRoute = mainappOpenAppRouteRouteImport.update({
   path: '/open/app',
   getParentRoute: () => mainappRouteRoute,
 } as any)
+const mainappReportsDatasetsRouteRoute =
+  mainappReportsDatasetsRouteRouteImport.update({
+    id: '/reports/datasets',
+    path: '/reports/datasets',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappReportsDatasourcesRouteRoute =
+  mainappReportsDatasourcesRouteRouteImport.update({
+    id: '/reports/datasources',
+    path: '/reports/datasources',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
 const mainappReportsDesignRouteRoute =
   mainappReportsDesignRouteRouteImport.update({
     id: '/reports/design',
@@ -225,6 +239,8 @@ export interface FileRoutesByFullPath {
   '/monitor/log': typeof mainappMonitorLogRouteRoute
   '/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/open/app': typeof mainappOpenAppRouteRoute
+  '/reports/datasets': typeof mainappReportsDatasetsRouteRoute
+  '/reports/datasources': typeof mainappReportsDatasourcesRouteRoute
   '/reports/design': typeof mainappReportsDesignRouteRoute
   '/reports/list': typeof mainappReportsListRouteRoute
   '/reports/view': typeof mainappReportsViewRouteRoute
@@ -258,6 +274,8 @@ export interface FileRoutesByTo {
   '/monitor/log': typeof mainappMonitorLogRouteRoute
   '/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/open/app': typeof mainappOpenAppRouteRoute
+  '/reports/datasets': typeof mainappReportsDatasetsRouteRoute
+  '/reports/datasources': typeof mainappReportsDatasourcesRouteRoute
   '/reports/design': typeof mainappReportsDesignRouteRoute
   '/reports/list': typeof mainappReportsListRouteRoute
   '/reports/view': typeof mainappReportsViewRouteRoute
@@ -293,6 +311,8 @@ export interface FileRoutesById {
   '/(main)/(app)/monitor/log': typeof mainappMonitorLogRouteRoute
   '/(main)/(app)/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/(main)/(app)/open/app': typeof mainappOpenAppRouteRoute
+  '/(main)/(app)/reports/datasets': typeof mainappReportsDatasetsRouteRoute
+  '/(main)/(app)/reports/datasources': typeof mainappReportsDatasourcesRouteRoute
   '/(main)/(app)/reports/design': typeof mainappReportsDesignRouteRoute
   '/(main)/(app)/reports/list': typeof mainappReportsListRouteRoute
   '/(main)/(app)/reports/view': typeof mainappReportsViewRouteRoute
@@ -328,6 +348,8 @@ export interface FileRouteTypes {
     | '/monitor/log'
     | '/monitor/online'
     | '/open/app'
+    | '/reports/datasets'
+    | '/reports/datasources'
     | '/reports/design'
     | '/reports/list'
     | '/reports/view'
@@ -361,6 +383,8 @@ export interface FileRouteTypes {
     | '/monitor/log'
     | '/monitor/online'
     | '/open/app'
+    | '/reports/datasets'
+    | '/reports/datasources'
     | '/reports/design'
     | '/reports/list'
     | '/reports/view'
@@ -395,6 +419,8 @@ export interface FileRouteTypes {
     | '/(main)/(app)/monitor/log'
     | '/(main)/(app)/monitor/online'
     | '/(main)/(app)/open/app'
+    | '/(main)/(app)/reports/datasets'
+    | '/(main)/(app)/reports/datasources'
     | '/(main)/(app)/reports/design'
     | '/(main)/(app)/reports/list'
     | '/(main)/(app)/reports/view'
@@ -531,6 +557,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mainappOpenAppRouteRouteImport
       parentRoute: typeof mainappRouteRoute
     }
+    '/(main)/(app)/reports/datasets': {
+      id: '/(main)/(app)/reports/datasets'
+      path: '/reports/datasets'
+      fullPath: '/reports/datasets'
+      preLoaderRoute: typeof mainappReportsDatasetsRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/reports/datasources': {
+      id: '/(main)/(app)/reports/datasources'
+      path: '/reports/datasources'
+      fullPath: '/reports/datasources'
+      preLoaderRoute: typeof mainappReportsDatasourcesRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
     '/(main)/(app)/reports/design': {
       id: '/(main)/(app)/reports/design'
       path: '/reports/design'
@@ -661,6 +701,8 @@ interface mainappRouteRouteChildren {
   mainappMonitorLogRouteRoute: typeof mainappMonitorLogRouteRoute
   mainappMonitorOnlineRouteRoute: typeof mainappMonitorOnlineRouteRoute
   mainappOpenAppRouteRoute: typeof mainappOpenAppRouteRoute
+  mainappReportsDatasetsRouteRoute: typeof mainappReportsDatasetsRouteRoute
+  mainappReportsDatasourcesRouteRoute: typeof mainappReportsDatasourcesRouteRoute
   mainappReportsDesignRouteRoute: typeof mainappReportsDesignRouteRoute
   mainappReportsListRouteRoute: typeof mainappReportsListRouteRoute
   mainappReportsViewRouteRoute: typeof mainappReportsViewRouteRoute
@@ -690,6 +732,8 @@ const mainappRouteRouteChildren: mainappRouteRouteChildren = {
   mainappMonitorLogRouteRoute: mainappMonitorLogRouteRoute,
   mainappMonitorOnlineRouteRoute: mainappMonitorOnlineRouteRoute,
   mainappOpenAppRouteRoute: mainappOpenAppRouteRoute,
+  mainappReportsDatasetsRouteRoute: mainappReportsDatasetsRouteRoute,
+  mainappReportsDatasourcesRouteRoute: mainappReportsDatasourcesRouteRoute,
   mainappReportsDesignRouteRoute: mainappReportsDesignRouteRoute,
   mainappReportsListRouteRoute: mainappReportsListRouteRoute,
   mainappReportsViewRouteRoute: mainappReportsViewRouteRoute,
