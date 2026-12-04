@@ -16,6 +16,7 @@
 
 package top.continew.admin.common.context;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -87,6 +88,21 @@ class UserContextHolderTest {
 
             // 同一请求内重复读取仍命中线程本地，不回源会话
             UserContextHolder.getContext();
+            stpUtil.verify(StpUtil::getSession, never());
+        }
+    }
+
+    @Test
+    void shouldReturnContextWithoutLoginCheckWhenNotLoggedIn() {
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdDefaultNull).thenReturn(null);
+            stpUtil.when(StpUtil::getSession)
+                .thenThrow(new NotLoginException("sys", "无效凭证", NotLoginException.NOT_TOKEN));
+            UserContext runtimeContext = context(2L);
+            UserContextHolder.setContextWithoutLoginCheck(runtimeContext);
+
+            assertSame(runtimeContext, UserContextHolder.getContext());
+            assertEquals(2L, UserContextHolder.getUserId());
             stpUtil.verify(StpUtil::getSession, never());
         }
     }

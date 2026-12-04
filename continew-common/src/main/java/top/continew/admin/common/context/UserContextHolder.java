@@ -36,6 +36,8 @@ public class UserContextHolder {
 
     private static final TransmittableThreadLocal<UserContext> CONTEXT_HOLDER =
         new TransmittableThreadLocal<>();
+    private static final TransmittableThreadLocal<Boolean> WITHOUT_LOGIN_CHECK_HOLDER =
+        new TransmittableThreadLocal<>();
     private static final TransmittableThreadLocal<UserExtraContext> EXTRA_CONTEXT_HOLDER =
         new TransmittableThreadLocal<>();
 
@@ -59,9 +61,24 @@ public class UserContextHolder {
      */
     public static void setContext(UserContext context, boolean isUpdate) {
         CONTEXT_HOLDER.set(context);
+        WITHOUT_LOGIN_CHECK_HOLDER.remove();
         if (isUpdate) {
             updateSessionContext(context);
         }
+    }
+
+    /**
+     * 设置不依赖 Sa-Token 登录态的上下文
+     *
+     * <p>仅供已完成独立鉴权的请求入口使用（如 GoView 短时令牌）。上下文只写入当前线程，
+     * 不写会话，也不参与登录态归属校验；调用方须在请求结束时清除。</p>
+     *
+     * @param context 上下文
+     * @since 5.0.0
+     */
+    public static void setContextWithoutLoginCheck(UserContext context) {
+        setContext(context, false);
+        WITHOUT_LOGIN_CHECK_HOLDER.set(Boolean.TRUE);
     }
 
     /**
@@ -92,6 +109,9 @@ public class UserContextHolder {
      */
     public static UserContext getContext() {
         UserContext context = CONTEXT_HOLDER.get();
+        if (context != null && Boolean.TRUE.equals(WITHOUT_LOGIN_CHECK_HOLDER.get())) {
+            return context;
+        }
         if (context != null && !isOwnedByCurrentLogin(context)) {
             // 归属不符时连同额外上下文一并清除，避免同一次请求后续步骤仍读到这批残留数据
             clearContext();
@@ -191,6 +211,7 @@ public class UserContextHolder {
      */
     public static void clearContext() {
         CONTEXT_HOLDER.remove();
+        WITHOUT_LOGIN_CHECK_HOLDER.remove();
         EXTRA_CONTEXT_HOLDER.remove();
     }
 

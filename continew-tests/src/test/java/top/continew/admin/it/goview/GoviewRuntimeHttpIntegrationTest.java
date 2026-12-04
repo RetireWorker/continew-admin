@@ -24,10 +24,12 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -41,9 +43,12 @@ import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
 import top.continew.admin.goview.auth.GoviewTokenService;
 import top.continew.admin.it.BaseIntegrationTest;
+import top.continew.admin.system.model.entity.StorageDO;
+import top.continew.admin.system.service.StorageService;
 
 import jakarta.servlet.Filter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -67,11 +72,16 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
     private static final Long DEFAULT_TENANT_ID = 0L;
     private static final Long OTHER_TENANT_ID = 88888888L;
     private static final Long ADMIN_USER_ID = 1L;
+    private static final Long TOKEN_USER_ID = 2L;
+    private static final Long DEFAULT_STORAGE_ID = 1L;
     private static final int MB = 1024 * 1024;
     private static final int CONTENT_MAX_BYTES = 5 * MB;
 
     @Autowired
     private GoviewTokenService goviewTokenService;
+
+    @Autowired
+    private StorageService storageService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -318,6 +328,47 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
             "SELECT draft_content FROM goview_project WHERE id = ?", String.class, projectId))
             .isEqualTo("{\"v\":1}");
+    }
+
+    /**
+     * 运行时令牌上传成功，sys_file.create_user 取令牌中的 userId
+     */
+    @Test
+    void uploadWithRuntimeTokenShouldPersistTokenUser(@TempDir Path uploadDir) throws Exception {
+        String originalName = "goview-upload-" + System.nanoTime() + ".txt";
+        StorageDO storage = storageService.getById(DEFAULT_STORAGE_ID);
+        String originalBucketName = storage.getBucketName();
+        boolean goviewDirExists = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM sys_file WHERE path = '/goview' AND type = 0", Integer.class) > 0;
+        storage.setBucketName(uploadDir.toAbsolutePath() + "/");
+        storageService.load(storage);
+        try {
+            String token = goviewTokenService.issue(new GoviewPrincipal(TOKEN_USER_ID,
+                DEFAULT_TENANT_ID, GoviewScope.DESIGN, null));
+            MockMultipartFile file = new MockMultipartFile("object", originalName,
+                MediaType.TEXT_PLAIN_VALUE, "thumbnail".getBytes(StandardCharsets.UTF_8));
+            HttpResult result = this.perform(MockMvcRequestBuilders
+                .multipart(RUNTIME + "/project/upload")
+                .file(file)
+                .header(AUTHORIZATION, "Bearer " + token));
+
+            assertThat(result.status()).as("响应：%s", result.body()).isEqualTo(200);
+            assertThat(((Number) result.read("code")).intValue()).as("响应：%s", result.body())
+                .isEqualTo(200);
+            assertThat((String) result.read("data.fileName")).isEqualTo(originalName);
+            Long createUser = jdbcTemplate.queryForObject(
+                "SELECT create_user FROM sys_file WHERE original_name = ? AND deleted = 0",
+                Long.class, originalName);
+            assertThat(createUser).as("sys_file.create_user 应取运行时令牌中的 userId")
+                .isEqualTo(TOKEN_USER_ID);
+        } finally {
+            jdbcTemplate.update("DELETE FROM sys_file WHERE original_name = ?", originalName);
+            if (!goviewDirExists) {
+                jdbcTemplate.update("DELETE FROM sys_file WHERE path = '/goview' AND type = 0");
+            }
+            storage.setBucketName(originalBucketName);
+            storageService.load(storage);
+        }
     }
 
     private void assertEnvelopeError(HttpResult result, int expectedStatus) {

@@ -24,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.HandlerInterceptor;
 import tools.jackson.databind.ObjectMapper;
+import top.continew.admin.common.context.UserContext;
+import top.continew.admin.common.context.UserContextHolder;
 import top.continew.admin.goview.exception.GoviewAuthException;
 import top.continew.admin.goview.model.GoViewResult;
 import top.continew.starter.extension.tenant.context.TenantContext;
@@ -60,6 +62,7 @@ public class GoviewAuthInterceptor implements HandlerInterceptor {
         Object handler)
         throws Exception {
         GoviewContextHolder.clear();
+        UserContextHolder.clearContext();
         GoviewPrincipal principal;
         try {
             principal = tokenService.verify(this.extractToken(request));
@@ -74,6 +77,11 @@ public class GoviewAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         GoviewContextHolder.set(principal);
+        // 运行时接口不走 Sa-Token 登录，用令牌用户补齐审计字段所需的上下文
+        UserContext userContext = new UserContext();
+        userContext.setId(principal.userId());
+        userContext.setTenantId(principal.tenantId());
+        UserContextHolder.setContextWithoutLoginCheck(userContext);
         // 请求头中的租户不可信，租户上下文只取令牌里的 tid
         if (TenantContextHolder.isTenantEnabled()) {
             TenantContext context = new TenantContext();
@@ -88,6 +96,7 @@ public class GoviewAuthInterceptor implements HandlerInterceptor {
         Object handler,
         Exception ex) {
         GoviewContextHolder.clear();
+        UserContextHolder.clearContext();
         TenantContextHolder.clear();
     }
 
