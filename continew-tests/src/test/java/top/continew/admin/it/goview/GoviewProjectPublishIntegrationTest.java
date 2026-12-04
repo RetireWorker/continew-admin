@@ -97,6 +97,7 @@ class GoviewProjectPublishIntegrationTest extends BaseIntegrationTest {
         assertThat(row.get("published_content")).as("已发布内容应等于发布时的草稿")
             .isEqualTo("{\"v\":1}");
         assertThat(this.intOf(row.get("published_version"))).as("首次发布版本号应为 1").isEqualTo(1);
+        assertThat(this.intOf(row.get("version"))).as("发布不改动草稿乐观锁版本").isEqualTo(1);
     }
 
     /**
@@ -129,7 +130,7 @@ class GoviewProjectPublishIntegrationTest extends BaseIntegrationTest {
         this.execute(
             () -> goviewProjectService.publish(projectId, STATE_PUBLISHED, designPrincipal));
         this.execute(
-            () -> goviewProjectService.saveData(projectId, "{\"v\":2}", 2L, designPrincipal));
+            () -> goviewProjectService.saveData(projectId, "{\"v\":2}", 1L, designPrincipal));
 
         assertThat(this.execute(() -> goviewProjectService.getData(projectId, viewPrincipal)
             .getContent())).as("草稿修改未发布时查看范围应读到旧快照").isEqualTo("{\"v\":1}");

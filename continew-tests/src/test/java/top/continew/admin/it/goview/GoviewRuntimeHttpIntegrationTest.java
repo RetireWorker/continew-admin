@@ -217,7 +217,7 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
             .get(designToken, RUNTIME + "/project/getData")
             .queryParam("projectId", String.valueOf(projectId)));
         assertThat(((Number) after.read("data.version")).longValue())
-            .as("保存与发布各使乐观锁版本加一").isEqualTo(2L);
+            .as("发布不改动草稿乐观锁版本").isEqualTo(1L);
         assertThat(((Number) after.read("data.state")).intValue()).isEqualTo(1);
         assertThat(((Number) after.read("data.publishedVersion")).intValue()).isEqualTo(1);
         assertThat((String) after.read("data.content")).isEqualTo(content);
@@ -234,7 +234,8 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
 
         this.assertOk(this.perform(this.saveRequest(designToken, projectId, "{\"v\":1}", 0L)));
         this.publish(designToken, projectId, 1);
-        this.saveAtCurrentVersion(designToken, projectId, "{\"v\":2 draft}");
+        this.assertOk(this.perform(
+            this.saveRequest(designToken, projectId, "{\"v\":2 draft}", 1L)));
 
         HttpResult design = this.perform(this
             .get(designToken, RUNTIME + "/project/getData")
@@ -375,16 +376,6 @@ class GoviewRuntimeHttpIntegrationTest extends BaseIntegrationTest {
             .header(AUTHORIZATION, "Bearer " + token)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(Map.of("id", projectId, "state", state)))));
-    }
-
-    private void saveAtCurrentVersion(String token, Long projectId, String content)
-        throws Exception {
-        HttpResult detail = this.perform(this.get(token, RUNTIME + "/project/getData")
-            .queryParam("projectId", String.valueOf(projectId)));
-        assertThat(((Number) detail.read("code")).intValue()).as("读取响应：%s", detail.body())
-            .isEqualTo(200);
-        this.assertOk(this.perform(this.saveRequest(token, projectId, content, ((Number) detail
-            .read("data.version")).longValue())));
     }
 
     private String designToken(Long tenantId) {

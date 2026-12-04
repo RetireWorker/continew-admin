@@ -114,7 +114,7 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
     @Update("""
         UPDATE goview_project
         SET published_content = draft_content, published_version = published_version + 1,
-            state = #{state}, version = version + 1, update_user = #{userId}, update_time = #{updateTime}
+            state = #{state}, update_user = #{userId}, update_time = #{updateTime}
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         """)
     int publishDraft(@Param("id") Long id, @Param("tenantId") Long tenantId,
