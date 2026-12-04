@@ -41,6 +41,7 @@ import top.continew.admin.goview.model.resp.GoviewProjectDetailResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.model.resp.GoviewUploadResp;
 import top.continew.admin.goview.service.GoviewProjectService;
+import top.continew.starter.log.annotation.Log;
 import top.continew.starter.web.annotation.ExcludeFromGlobalResponse;
 
 import jakarta.validation.Valid;
@@ -59,7 +60,9 @@ import java.util.Map;
  * @author wyf
  * @since 5.0.0
  */
+// 访问日志会落库请求头与响应体，其中包含 Goview 短时令牌与整份项目内容
 @Tag(name = "GoView 运行时 API")
+@Log(ignore = true)
 @RestController
 @RequestMapping("/goview/runtime")
 @RequiredArgsConstructor

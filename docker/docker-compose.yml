@@ -25,6 +25,8 @@ services:
       --collation-server=utf8mb4_general_ci
       --explicit_defaults_for_timestamp=true
       --lower_case_table_names=1
+      # GoView 大屏项目内容上限 5 MB，MySQL 8.4 默认包上限 1 MB 会导致保存失败
+      --max-allowed-packet=64M
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s

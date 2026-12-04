@@ -58,8 +58,10 @@ import org.testcontainers.utility.DockerImageName;
         + "N7a4brR8a+CLLQIhAMQyerWl2cPNVtE/8tkziHKbwW3ZUiBXU24wFxedT9iV"})
 public abstract class BaseIntegrationTest {
 
+    // 镜像默认的包上限为 1 MB，不足以承载 GoView 项目内容（上限 5 MB）等大字段的写入
     private static final MySQLContainer<?> MYSQL = new MySQLContainer<>(
-        DockerImageName.parse("mysql:8.4.13")).withDatabaseName("continew_admin");
+        DockerImageName.parse("mysql:8.4.13")).withDatabaseName("continew_admin")
+        .withCommand("--max-allowed-packet=64M");
 
     private static final GenericContainer<?> REDIS = new GenericContainer<>(
         DockerImageName.parse("redis:7.2.17")).withExposedPorts(6379)
