@@ -1,0 +1,191 @@
+import * as React from 'react'
+
+import type { PaginationState } from '@tanstack/react-table'
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+
+import { DataTable } from '@/components/data-table'
+import { ListPageCard } from '@/components/list-page-card'
+import { TableFillArea } from '@/components/table-fill-area'
+import { TableSearch } from '@/components/table-search'
+import { TableToolbar } from '@/components/table-toolbar'
+import { toast } from '@/components/ui/toast'
+import { useFullscreenTransition } from '@/hooks/use-fullscreen-transition'
+import { useListTable } from '@/hooks/use-list-table'
+import { usePermission } from '@/hooks/use-permission'
+import {
+  GOVIEW_PERMISSIONS,
+  goviewKeys,
+  listGoviewProjects,
+  publishGoviewProject,
+  type GoviewProjectPageQuery,
+  type GoviewProjectResp,
+  unpublishGoviewProject
+} from '@/lib/api/goview'
+import type { PageResp } from '@/lib/api/types'
+
+import { type ReportAction, createReportColumns } from './report-columns'
+import { ReportDeleteDialog } from './report-delete-dialog'
+
+/**
+ * Report list: server-side paging plus the host-side publish/unpublish and delete actions.
+ *
+ * Design and preview navigate to their own screens (each mounts a `GoviewFrame`) rather than opening
+ * the designer here: a frame inside a table page would be torn down by every filter or page change,
+ * and the unsaved-work guard belongs to the frame's own lifecycle.
+ */
+export function ReportList() {
+  const [keyword, setKeyword] = React.useState('')
+  const [deletingProject, setDeletingProject] = React.useState<GoviewProjectResp | null>(null)
+  // The row whose state change is in flight. One at a time: a second click while a publish is
+  // running would otherwise race the `state` the next click reads from stale row data.
+  const [pendingProject, setPendingProject] = React.useState<GoviewProjectResp | null>(null)
+  const { hasPermission } = usePermission()
+  const fullscreen = useFullscreenTransition()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const canDesign = hasPermission(GOVIEW_PERMISSIONS.design)
+  const canView = hasPermission(GOVIEW_PERMISSIONS.view)
+  const canPublish = hasPermission(GOVIEW_PERMISSIONS.publish)
+  const canDelete = hasPermission(GOVIEW_PERMISSIONS.delete)
+
+  // A plain handler rather than `useMutation`: that hook returns a fresh object every render, which
+  // would rebuild the column array (and re-parse the table) on every render.
+  const handlePublish = React.useCallback(
+    async (project: GoviewProjectResp) => {
+      const isPublished = project.state === 1
+      setPendingProject(project)
+
+      try {
+        if (isPublished) {
+          await unpublishGoviewProject(project.id)
+        } else {
+          await publishGoviewProject(project.id)
+        }
+
+        toast.add({ title: isPublished ? '已取消发布' : '发布成功', type: 'success' })
+        // The published snapshot version changes too, so every cached page of the list is stale.
+        void queryClient.invalidateQueries({ queryKey: goviewKeys.lists() })
+      } catch {
+        // The HTTP layer already toasted the failure; the row keeps its previous state.
+      } finally {
+        setPendingProject(null)
+      }
+    },
+    [queryClient]
+  )
+
+  const handleRowAction = React.useCallback(
+    (action: ReportAction, project: GoviewProjectResp) => {
+      if (action === 'design') {
+        void navigate({ to: '/reports/design', search: { reportId: String(project.id) } })
+        return
+      }
+
+      if (action === 'preview') {
+        void navigate({ to: '/reports/view', search: { reportId: String(project.id) } })
+        return
+      }
+
+      if (action === 'delete') {
+        setDeletingProject(project)
+        return
+      }
+
+      void handlePublish(project)
+    },
+    [handlePublish, navigate]
+  )
+
+  const buildQuery = React.useCallback(
+    (pagination: PaginationState) => {
+      const params: GoviewProjectPageQuery = {
+        page: pagination.pageIndex + 1,
+        size: pagination.pageSize,
+        keywords: keyword || undefined
+      }
+      return {
+        queryKey: goviewKeys.list(params),
+        queryFn: (signal: AbortSignal) => listGoviewProjects(params, signal)
+      }
+    },
+    [keyword]
+  )
+
+  const buildColumns = React.useCallback(
+    (rowOffset: number) =>
+      createReportColumns({
+        rowOffset,
+        canDesign,
+        canView,
+        canPublish,
+        canDelete,
+        isMutating: pendingProject !== null,
+        onAction: handleRowAction
+      }),
+    [canDelete, canDesign, canPublish, canView, handleRowAction, pendingProject]
+  )
+
+  const { query, table, resetPage, resetColumns } = useListTable<GoviewProjectResp, PageResp<GoviewProjectResp>>({
+    buildQuery,
+    buildColumns,
+    getRowId: row => String(row.id)
+  })
+
+  const handleSearch = (next: string) => {
+    setKeyword(next)
+    resetPage()
+  }
+
+  const filters = (
+    <TableSearch
+      className="col-span-2 h-8 w-full sm:w-64"
+      clearable
+      placeholder="搜索报表名称、备注"
+      onSearch={handleSearch}
+    />
+  )
+
+  const actions = (
+    <TableToolbar
+      table={table}
+      className="w-full xl:w-auto xl:justify-end"
+      isRefreshing={query.isFetching && !query.isPending}
+      isFullscreen={fullscreen.isFullscreen}
+      onRefresh={() => void query.refetch()}
+      onToggleFullscreen={fullscreen.toggleFullscreen}
+      onResetColumns={resetColumns}
+    />
+  )
+
+  return (
+    <>
+      <ListPageCard
+        title="报表列表"
+        description="管理 GoView 大屏报表的设计、发布与访问"
+        filters={filters}
+        actions={actions}
+        fullscreen={fullscreen}
+      >
+        <TableFillArea fullscreen={fullscreen}>
+          <DataTable
+            table={table}
+            isLoading={query.isPending}
+            isError={query.isError}
+            isShowingPreviousRows={query.isPlaceholderData}
+            onRetry={() => void query.refetch()}
+            fillHeight
+            skeletonWidths={['mx-auto w-6', 'w-40', 'w-20', 'w-32', 'mx-auto size-14', 'mx-auto w-16']}
+          />
+        </TableFillArea>
+      </ListPageCard>
+
+      <ReportDeleteDialog
+        project={deletingProject}
+        open={deletingProject !== null}
+        onClose={() => setDeletingProject(null)}
+      />
+    </>
+  )
+}

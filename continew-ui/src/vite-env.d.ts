@@ -22,6 +22,15 @@ interface ImportMetaEnv {
   readonly VITE_WORKBENCH_HUB_URL?: string
   /** Dev-only proxy target behind a path `VITE_WORKBENCH_HUB_URL`; unused in builds. */
   readonly VITE_WORKBENCH_HUB_TARGET?: string
+  /**
+   * Web root of the embedded GoView application, used by `src/components/goview-frame.tsx`.
+   *
+   * A path (e.g. `/goview/`) is served same-origin; an absolute URL points at a separate subdomain.
+   * Unset falls back to `/goview/`. The value's origin is also the only message origin the host
+   * believes, so a third-party URL here would widen what the sandboxed frame can assert — point it
+   * only at a GoView build you control.
+   */
+  readonly VITE_GOVIEW_URL?: string
 }
 
 interface ImportMeta {
