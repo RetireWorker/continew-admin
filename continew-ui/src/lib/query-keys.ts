@@ -2,6 +2,7 @@ import type { AppPageQuery } from '@/lib/api/app'
 import type { ClientQuery } from '@/lib/api/client'
 import type { DictItemQuery, DictQuery } from '@/lib/api/dict'
 import type { FilePageQuery } from '@/lib/api/file'
+import type { GoviewProjectPageQuery } from '@/lib/api/goview'
 import type { JobQuery } from '@/lib/api/job'
 import type { JobLogQuery } from '@/lib/api/job-log'
 import type { LogPageQuery } from '@/lib/api/log'
@@ -228,4 +229,10 @@ export const fileKeys = {
   statistics: () => [...fileKeys.all, 'statistics'] as const,
   recycleRoot: () => [...fileKeys.all, 'recycle'] as const,
   recycle: (query?: FilePageQuery) => [...fileKeys.recycleRoot(), query] as const
+}
+
+export const goviewKeys = {
+  all: ['report', 'goview'] as const,
+  lists: () => [...goviewKeys.all, 'list'] as const,
+  list: (query?: GoviewProjectPageQuery) => [...goviewKeys.lists(), query] as const
 }
