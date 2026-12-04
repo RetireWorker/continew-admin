@@ -41,6 +41,8 @@ import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.service.GoviewProjectService;
 import top.continew.starter.core.exception.BusinessException;
 import top.continew.starter.extension.crud.model.resp.PageResp;
+import top.continew.starter.log.annotation.Log;
+import top.continew.starter.log.enums.Include;
 
 import jakarta.validation.Valid;
 import java.util.List;
@@ -74,6 +76,8 @@ public class GoviewAdminController {
      */
     @Operation(summary = "启动 GoView",
         description = "按模式校验 report:goview:design 或 report:goview:view 权限，签发 15 分钟短时令牌")
+    // 响应体与请求头含短时令牌，禁止写入 sys_log
+    @Log(excludes = {Include.REQUEST_HEADERS, Include.RESPONSE_HEADERS, Include.RESPONSE_BODY})
     @PostMapping("/launch")
     public GoviewLaunchResp launch(@Valid @RequestBody GoviewLaunchReq req) {
         GoviewScope scope = GoviewScope.of(req.getMode());
