@@ -216,14 +216,47 @@ export type GoviewDatasourceTestReq = GoviewDatasourceReq & {
 }
 
 /**
- * Opens a real connection to the form's configuration (5s timeout on the server), saved or unsaved.
+ * `POST /goview/admin/datasources/test` response.
  *
- * A failing test arrives as a business error whose `msg` is the reason (网段越界、鉴权失败、连接超时);
- * the HTTP layer already toasted it. `data` is normally absent, so an explicit `false` is also treated
- * as a failure rather than a success.
+ * A failed connection is *not* an error envelope: the server answers `R.ok({success, message})`, so
+ * the HTTP layer cannot detect it. Callers must check `success` and show `message` themselves.
  */
+export interface GoviewTestConnectionResp {
+  success: boolean
+  message: string
+}
+
+/** Opens a real connection to the form's configuration (5s timeout on the server), saved or unsaved. */
 export function testGoviewDatasource(body: GoviewDatasourceTestReq) {
-  return http.post<boolean | null | void>('/goview/admin/datasources/test', body)
+  return http.post<GoviewTestConnectionResp>('/goview/admin/datasources/test', body)
+}
+
+/**
+ * Shared decision point for both 测试连接 entry points.
+ *
+ * The HTTP layer only rejects error envelopes, so a business failure (`success: false`) must be
+ * turned into a failure toast here. Success callbacks — which set the "已验证" marker in the form —
+ * only run when the server actually reported success.
+ */
+export async function runGoviewTestConnection(
+  body: GoviewDatasourceTestReq,
+  hooks: { onSuccess: () => void; onFailure: (message: string) => void }
+): Promise<{ tested: boolean }> {
+  let result: GoviewTestConnectionResp | null
+  try {
+    result = await testGoviewDatasource(body)
+  } catch {
+    // A real error envelope was already toasted by the HTTP layer; do not report it twice.
+    return { tested: false }
+  }
+
+  if (result?.success !== true) {
+    hooks.onFailure(result?.message || '连接失败，请检查连接配置')
+    return { tested: false }
+  }
+
+  hooks.onSuccess()
+  return { tested: true }
 }
 
 /**
@@ -243,7 +276,7 @@ export function listGoviewDatasourceOptions(signal?: AbortSignal) {
 /** Size of the single page the dropdown reads; beyond it the screen says the list is capped. */
 export const DATASOURCE_OPTION_PAGE_SIZE = 200
 
-/** Parameter value types the dataset executor binds; maps to the `params_json` `type` field. */
+/** Parameter value types the dataset executor binds; sent to the backend as the param's `type`. */
 export type GoviewDatasetParamType = 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE'
 
 export const GOVIEW_PARAM_TYPE_OPTIONS: ReadonlyArray<{ value: GoviewDatasetParamType; label: string }> = [
@@ -253,38 +286,32 @@ export const GOVIEW_PARAM_TYPE_OPTIONS: ReadonlyArray<{ value: GoviewDatasetPara
   { value: 'DATE', label: '日期' }
 ]
 
-/** One entry of `params_json`, the wire shape is `[{name,type,required,default}]` (plan §3.2). */
+/**
+ * One entry of the dataset request/response `params` array, matching `GoviewDatasetParamReq`.
+ *
+ * The backend owns the `params_json` column and serializes this shape itself; the wire field is
+ * `defaultValue`, not `default`.
+ */
 export interface GoviewDatasetParam {
   name: string
   type: GoviewDatasetParamType
   required: boolean
-  /** Kept as text on the wire; the executor casts per `type`. */
-  default?: string | null
+  /** Kept as text on the wire; the executor casts it per `type`. */
+  defaultValue?: string | null
 }
 
 /**
- * Reads a dataset row's `params_json`, tolerating anything the backend did not produce.
+ * Normalizes the `params` array returned by the backend.
  *
- * The column is free text in the database, so a hand-edited or legacy value must not break the list
- * page: an unusable payload yields no parameters, and the form then shows an empty table.
+ * The array comes from a free-text column, so a hand-edited or legacy row must not break the list
+ * page: unusable entries are dropped instead of throwing.
  */
-export function parseGoviewDatasetParams(paramsJson: string | null | undefined): GoviewDatasetParam[] {
-  if (!paramsJson || !paramsJson.trim()) {
+export function toGoviewDatasetParams(params: unknown): GoviewDatasetParam[] {
+  if (!Array.isArray(params)) {
     return []
   }
 
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(paramsJson)
-  } catch {
-    return []
-  }
-
-  if (!Array.isArray(parsed)) {
-    return []
-  }
-
-  return parsed.flatMap((item): GoviewDatasetParam[] => {
+  return params.flatMap((item): GoviewDatasetParam[] => {
     if (typeof item !== 'object' || item === null) {
       return []
     }
@@ -300,27 +327,11 @@ export function parseGoviewDatasetParams(paramsJson: string | null | undefined):
         name,
         type: isGoviewParamType(record.type) ? record.type : 'STRING',
         required: record.required === true,
-        default: record.default === null || record.default === undefined ? null : String(record.default)
+        defaultValue:
+          record.defaultValue === null || record.defaultValue === undefined ? null : String(record.defaultValue)
       }
     ]
   })
-}
-
-/** Writes the parameter table back to `params_json`; an empty table stores null. */
-export function serializeGoviewDatasetParams(params: readonly GoviewDatasetParam[]): string | null {
-  const usable = params.filter(param => param.name.trim())
-  if (usable.length === 0) {
-    return null
-  }
-
-  return JSON.stringify(
-    usable.map(param => ({
-      name: param.name.trim(),
-      type: param.type,
-      required: param.required,
-      default: param.default?.trim() || null
-    }))
-  )
 }
 
 function isGoviewParamType(value: unknown): value is GoviewDatasetParamType {
@@ -352,8 +363,8 @@ export interface GoviewDatasetResp {
   code: string
   name: string
   sqlText: string
-  /** JSON text of `GoviewDatasetParam[]`; may be null. */
-  paramsJson: string | null
+  /** Declared parameters; the backend serializes them into `params_json` itself. */
+  params: GoviewDatasetParam[] | null
   maxRows: number
   cacheSeconds: number
   status: GoviewStatus
@@ -370,13 +381,13 @@ export type GoviewDatasetPageQuery = {
   status?: GoviewStatus
 }
 
-/** Body of `POST/PUT /goview/admin/datasets`; `paramsJson` is the serialized parameter table. */
+/** Body of `POST/PUT /goview/admin/datasets`; field names mirror the backend DTO verbatim. */
 export type GoviewDatasetReq = {
   datasourceId: string | number
   code: string
   name: string
   sqlText: string
-  paramsJson?: string | null
+  params: GoviewDatasetParam[]
   maxRows: number
   cacheSeconds: number
   status: GoviewStatus

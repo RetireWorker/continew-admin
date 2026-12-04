@@ -7,7 +7,7 @@ import { TextCell } from '@/components/text-cell'
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { parseGoviewDatasetParams, type GoviewDatasetResp } from '@/lib/api/goview'
+import { toGoviewDatasetParams, type GoviewDatasetResp } from '@/lib/api/goview'
 import { EMPTY_PLACEHOLDER } from '@/lib/constants'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 
@@ -47,7 +47,7 @@ function DatasourceCell({
 
 /** Parameter count plus the declared names, so a reader sees what a dataset needs without opening it. */
 function ParamsCell({ dataset }: { dataset: GoviewDatasetResp }) {
-  const params = parseGoviewDatasetParams(dataset.paramsJson)
+  const params = toGoviewDatasetParams(dataset.params)
 
   if (params.length === 0) {
     return <span className="text-muted-foreground">{EMPTY_PLACEHOLDER}</span>

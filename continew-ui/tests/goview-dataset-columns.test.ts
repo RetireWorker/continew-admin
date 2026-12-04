@@ -13,7 +13,7 @@ const dataset: GoviewDatasetResp = {
   code: 'sales_by_region',
   name: '区域销售额',
   sqlText: 'select region, sum(amount) as amount from sales where year = :year group by region',
-  paramsJson: '[{"name":"year","type":"NUMBER","required":true,"default":"2026"}]',
+  params: [{ name: 'year', type: 'NUMBER', required: true, defaultValue: '2026' }],
   maxRows: 2000,
   cacheSeconds: 30,
   status: 1,
@@ -76,8 +76,8 @@ describe('dataset columns', () => {
     const markup = renderRow()
 
     expect(markup).toContain('year*')
-    expect(renderRow({ paramsJson: null })).toContain('—')
-    expect(renderRow({ paramsJson: 'broken json' })).toContain('—')
+    expect(renderRow({ params: null })).toContain('—')
+    expect(renderRow({ params: [{ name: '', type: 'STRING', required: false }] })).toContain('—')
   })
 
   it('never renders the SQL text into the list row', () => {
