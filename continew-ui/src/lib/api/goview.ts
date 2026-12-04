@@ -104,7 +104,338 @@ export const GOVIEW_PERMISSIONS = {
   design: 'report:goview:design',
   view: 'report:goview:view',
   publish: 'report:goview:publish',
-  delete: 'report:goview:delete'
+  delete: 'report:goview:delete',
+  datasourceList: 'report:goview:datasource:list',
+  datasourceCreate: 'report:goview:datasource:create',
+  datasourceEdit: 'report:goview:datasource:edit',
+  datasourceDelete: 'report:goview:datasource:delete',
+  datasourceTest: 'report:goview:datasource:test',
+  datasetList: 'report:goview:dataset:list',
+  datasetCreate: 'report:goview:dataset:create',
+  datasetEdit: 'report:goview:dataset:edit',
+  datasetDelete: 'report:goview:dataset:delete'
 } as const
+
+/** `DisEnableStatusEnum` as the two GoView admin tables store it: 1 启用, 2 停用. */
+export type GoviewStatus = 1 | 2
+
+/** Supported external database types; the server fixes the driver class for each one. */
+export type GoviewDbType = 'MYSQL' | 'POSTGRESQL' | 'ORACLE' | 'DM'
+
+/** db_type → display name and the only accepted JDBC URL prefix (plan §4.3). */
+export const GOVIEW_DB_TYPE_OPTIONS: ReadonlyArray<{
+  value: GoviewDbType
+  label: string
+  urlPrefix: string
+}> = [
+  { value: 'MYSQL', label: 'MySQL', urlPrefix: 'jdbc:mysql://' },
+  { value: 'POSTGRESQL', label: 'PostgreSQL', urlPrefix: 'jdbc:postgresql://' },
+  { value: 'ORACLE', label: 'Oracle', urlPrefix: 'jdbc:oracle:thin:@' },
+  { value: 'DM', label: '达梦', urlPrefix: 'jdbc:dm://' }
+]
+
+/** db_type → the label the screens show, derived from the same table the dropdown renders. */
+export const GOVIEW_DB_TYPE_LABELS: Record<GoviewDbType, string> = Object.fromEntries(
+  GOVIEW_DB_TYPE_OPTIONS.map(option => [option.value, option.label])
+) as Record<GoviewDbType, string>
+
+/** JDBC parameters that enable deserialization or local file reads; the server rejects them too. */
+export const GOVIEW_JDBC_DANGEROUS_PARAM_PATTERN =
+  /(allowLoadLocalInfile|allowUrlInLocalInfile|autoDeserialize|allowLoadLocalInfileInPath)/i
+
+/** One row of `GET /goview/admin/datasources`; a password is never returned, only `hasPassword`. */
+export interface GoviewDatasourceResp {
+  id: string | number
+  name: string
+  code: string
+  dbType: GoviewDbType
+  jdbcUrl: string
+  username: string
+  /** Whether a password is stored; an edit with a blank password keeps it. */
+  hasPassword?: boolean | null
+  poolSize: number
+  queryTimeout: number
+  status: GoviewStatus
+  remarks: string | null
+  /** `yyyy-MM-dd HH:mm:ss`. */
+  createTime: string | null
+  updateTime: string | null
+}
+
+export type GoviewDatasourcePageQuery = {
+  page: number
+  size: number
+  /** Keyword matched against the datasource name and code by the backend. */
+  keywords?: string
+  dbType?: GoviewDbType
+  status?: GoviewStatus
+}
+
+/**
+ * Body of `POST /goview/admin/datasources` and `PUT /goview/admin/datasources/{id}`.
+ *
+ * `password` is RSA-encrypted by the caller (same transport as `storage.secretKey`) and omitted on an
+ * update to keep the stored one; a create must carry it.
+ */
+export type GoviewDatasourceReq = {
+  name: string
+  code: string
+  dbType: GoviewDbType
+  jdbcUrl: string
+  username: string
+  /** `encryptByRsa(明文)`; the server decrypts and re-encrypts with `@FieldEncrypt` for storage. */
+  password?: string
+  poolSize: number
+  queryTimeout: number
+  status: GoviewStatus
+  remarks?: string | null
+}
+
+/** One page of datasources in the current tenant. */
+export function listGoviewDatasources(query: GoviewDatasourcePageQuery, signal?: AbortSignal) {
+  return http.get<PageResp<GoviewDatasourceResp>>('/goview/admin/datasources', { query, signal })
+}
+
+export function createGoviewDatasource(body: GoviewDatasourceReq) {
+  return http.post<string | number>('/goview/admin/datasources', body)
+}
+
+export function updateGoviewDatasource(id: string | number, body: GoviewDatasourceReq) {
+  return http.put<void>(`/goview/admin/datasources/${encodeURIComponent(String(id))}`, body)
+}
+
+/** Deletes one datasource; the backend rejects the call while datasets still reference it. */
+export function deleteGoviewDatasource(id: string | number) {
+  return http.del<void>(`/goview/admin/datasources/${encodeURIComponent(String(id))}`)
+}
+
+/** Body of `POST /goview/admin/datasources/test`: the create form, plus the row id when editing. */
+export type GoviewDatasourceTestReq = GoviewDatasourceReq & {
+  /** Lets the server fall back to the stored password when the field was left blank. */
+  datasourceId?: string | number
+}
+
+/**
+ * Opens a real connection to the form's configuration (5s timeout on the server), saved or unsaved.
+ *
+ * A failing test arrives as a business error whose `msg` is the reason (网段越界、鉴权失败、连接超时);
+ * the HTTP layer already toasted it. `data` is normally absent, so an explicit `false` is also treated
+ * as a failure rather than a success.
+ */
+export function testGoviewDatasource(body: GoviewDatasourceTestReq) {
+  return http.post<boolean | null | void>('/goview/admin/datasources/test', body)
+}
+
+/**
+ * Datasources for the dataset screen's dropdown.
+ *
+ * Plan §6.1 has no non-paged option endpoint, so this reads one large page of the list API and hands
+ * back the page, letting the screen notice that `total` exceeded it. Disabled rows are included: a
+ * dataset may already point at one, and the form must still label it.
+ */
+export function listGoviewDatasourceOptions(signal?: AbortSignal) {
+  return http.get<PageResp<GoviewDatasourceResp>>('/goview/admin/datasources', {
+    query: { page: 1, size: DATASOURCE_OPTION_PAGE_SIZE },
+    signal
+  })
+}
+
+/** Size of the single page the dropdown reads; beyond it the screen says the list is capped. */
+export const DATASOURCE_OPTION_PAGE_SIZE = 200
+
+/** Parameter value types the dataset executor binds; maps to the `params_json` `type` field. */
+export type GoviewDatasetParamType = 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE'
+
+export const GOVIEW_PARAM_TYPE_OPTIONS: ReadonlyArray<{ value: GoviewDatasetParamType; label: string }> = [
+  { value: 'STRING', label: '字符串' },
+  { value: 'NUMBER', label: '数值' },
+  { value: 'BOOLEAN', label: '布尔' },
+  { value: 'DATE', label: '日期' }
+]
+
+/** One entry of `params_json`, the wire shape is `[{name,type,required,default}]` (plan §3.2). */
+export interface GoviewDatasetParam {
+  name: string
+  type: GoviewDatasetParamType
+  required: boolean
+  /** Kept as text on the wire; the executor casts per `type`. */
+  default?: string | null
+}
+
+/**
+ * Reads a dataset row's `params_json`, tolerating anything the backend did not produce.
+ *
+ * The column is free text in the database, so a hand-edited or legacy value must not break the list
+ * page: an unusable payload yields no parameters, and the form then shows an empty table.
+ */
+export function parseGoviewDatasetParams(paramsJson: string | null | undefined): GoviewDatasetParam[] {
+  if (!paramsJson || !paramsJson.trim()) {
+    return []
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(paramsJson)
+  } catch {
+    return []
+  }
+
+  if (!Array.isArray(parsed)) {
+    return []
+  }
+
+  return parsed.flatMap((item): GoviewDatasetParam[] => {
+    if (typeof item !== 'object' || item === null) {
+      return []
+    }
+
+    const record = item as Record<string, unknown>
+    const name = typeof record.name === 'string' ? record.name.trim() : ''
+    if (!name) {
+      return []
+    }
+
+    return [
+      {
+        name,
+        type: isGoviewParamType(record.type) ? record.type : 'STRING',
+        required: record.required === true,
+        default: record.default === null || record.default === undefined ? null : String(record.default)
+      }
+    ]
+  })
+}
+
+/** Writes the parameter table back to `params_json`; an empty table stores null. */
+export function serializeGoviewDatasetParams(params: readonly GoviewDatasetParam[]): string | null {
+  const usable = params.filter(param => param.name.trim())
+  if (usable.length === 0) {
+    return null
+  }
+
+  return JSON.stringify(
+    usable.map(param => ({
+      name: param.name.trim(),
+      type: param.type,
+      required: param.required,
+      default: param.default?.trim() || null
+    }))
+  )
+}
+
+function isGoviewParamType(value: unknown): value is GoviewDatasetParamType {
+  return value === 'STRING' || value === 'NUMBER' || value === 'BOOLEAN' || value === 'DATE'
+}
+
+/** The `:name` placeholders a SQL text actually uses, in order of appearance, de-duplicated. */
+export function extractGoviewSqlPlaceholders(sqlText: string): string[] {
+  const names: string[] = []
+  const pattern = /:([A-Za-z_][A-Za-z0-9_]*)/g
+  let match: RegExpExecArray | null
+
+  while ((match = pattern.exec(sqlText)) !== null) {
+    const name = match[1]
+    if (name && !names.includes(name)) {
+      names.push(name)
+    }
+  }
+
+  return names
+}
+
+/** One row of `GET /goview/admin/datasets`. */
+export interface GoviewDatasetResp {
+  id: string | number
+  datasourceId: string | number
+  /** Joined display name; the row remains usable when the backend omits it. */
+  datasourceName?: string | null
+  code: string
+  name: string
+  sqlText: string
+  /** JSON text of `GoviewDatasetParam[]`; may be null. */
+  paramsJson: string | null
+  maxRows: number
+  cacheSeconds: number
+  status: GoviewStatus
+  remarks: string | null
+  createTime: string | null
+  updateTime: string | null
+}
+
+export type GoviewDatasetPageQuery = {
+  page: number
+  size: number
+  keywords?: string
+  datasourceId?: string | number
+  status?: GoviewStatus
+}
+
+/** Body of `POST/PUT /goview/admin/datasets`; `paramsJson` is the serialized parameter table. */
+export type GoviewDatasetReq = {
+  datasourceId: string | number
+  code: string
+  name: string
+  sqlText: string
+  paramsJson?: string | null
+  maxRows: number
+  cacheSeconds: number
+  status: GoviewStatus
+  remarks?: string | null
+}
+
+/** One preview/execution result row; keys are the SELECT column labels. */
+export type GoviewDatasetRow = Record<string, unknown>
+
+/** One preview column descriptor; `type` is the JDBC type label the server reports. */
+export interface GoviewDatasetPreviewColumn {
+  name: string
+  type?: string | null
+}
+
+/**
+ * `POST /goview/admin/datasets/{id}/preview` payload.
+ *
+ * `columns` is present even when the query returned no rows, so the table can still draw its header.
+ * This differs from the runtime `/dataset/{code}` envelope, which is GoView's concern and returns rows
+ * only.
+ */
+export interface GoviewDatasetPreviewResp {
+  columns: GoviewDatasetPreviewColumn[] | null
+  rows: GoviewDatasetRow[] | null
+}
+
+/** One page of datasets in the current tenant. */
+export function listGoviewDatasets(query: GoviewDatasetPageQuery, signal?: AbortSignal) {
+  return http.get<PageResp<GoviewDatasetResp>>('/goview/admin/datasets', { query, signal })
+}
+
+export function createGoviewDataset(body: GoviewDatasetReq) {
+  return http.post<string | number>('/goview/admin/datasets', body)
+}
+
+export function updateGoviewDataset(id: string | number, body: GoviewDatasetReq) {
+  return http.put<void>(`/goview/admin/datasets/${encodeURIComponent(String(id))}`, body)
+}
+
+/** Deletes one dataset (logical delete). */
+export function deleteGoviewDataset(id: string | number) {
+  return http.del<void>(`/goview/admin/datasets/${encodeURIComponent(String(id))}`)
+}
+
+/**
+ * Runs the stored SQL with the given parameter values through the runtime executor.
+ *
+ * The body is the flat name → value map matching the declared parameter names one to one; an
+ * undeclared name or a missing required one fails on the server and its `msg` is what the user sees.
+ *
+ * The call is silent: the preview panel renders the message inline, so a toast would say it twice.
+ */
+export function previewGoviewDataset(id: string | number, params: Record<string, string | number | boolean | null>) {
+  return http.post<GoviewDatasetPreviewResp>(
+    `/goview/admin/datasets/${encodeURIComponent(String(id))}/preview`,
+    params,
+    { silent: true }
+  )
+}
 
 export { goviewKeys } from '@/lib/query-keys'

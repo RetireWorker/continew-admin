@@ -2,7 +2,7 @@ import type { AppPageQuery } from '@/lib/api/app'
 import type { ClientQuery } from '@/lib/api/client'
 import type { DictItemQuery, DictQuery } from '@/lib/api/dict'
 import type { FilePageQuery } from '@/lib/api/file'
-import type { GoviewProjectPageQuery } from '@/lib/api/goview'
+import type { GoviewDatasetPageQuery, GoviewDatasourcePageQuery, GoviewProjectPageQuery } from '@/lib/api/goview'
 import type { JobQuery } from '@/lib/api/job'
 import type { JobLogQuery } from '@/lib/api/job-log'
 import type { LogPageQuery } from '@/lib/api/log'
@@ -234,5 +234,13 @@ export const fileKeys = {
 export const goviewKeys = {
   all: ['report', 'goview'] as const,
   lists: () => [...goviewKeys.all, 'list'] as const,
-  list: (query?: GoviewProjectPageQuery) => [...goviewKeys.lists(), query] as const
+  list: (query?: GoviewProjectPageQuery) => [...goviewKeys.lists(), query] as const,
+  datasourcesRoot: () => [...goviewKeys.all, 'datasource'] as const,
+  datasourceLists: () => [...goviewKeys.datasourcesRoot(), 'list'] as const,
+  datasourceList: (query?: GoviewDatasourcePageQuery) => [...goviewKeys.datasourceLists(), query] as const,
+  /** Options for the dataset form's datasource dropdown: a bare list, never a paged entry. */
+  datasourceOptions: () => [...goviewKeys.datasourcesRoot(), 'options'] as const,
+  datasetsRoot: () => [...goviewKeys.all, 'dataset'] as const,
+  datasetLists: () => [...goviewKeys.datasetsRoot(), 'list'] as const,
+  datasetList: (query?: GoviewDatasetPageQuery) => [...goviewKeys.datasetLists(), query] as const
 }
