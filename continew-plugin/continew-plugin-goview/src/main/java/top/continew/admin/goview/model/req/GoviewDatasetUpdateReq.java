@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import jakarta.validation.constraints.NotNull;
 import java.io.Serial;
 
 /**
@@ -37,6 +36,6 @@ public class GoviewDatasetUpdateReq extends GoviewDatasetReq {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "ID")
-    @NotNull(message = "ID 不能为空")
+    // 由控制器从路径参数写入，请求体不需要携带
     private Long id;
 }
