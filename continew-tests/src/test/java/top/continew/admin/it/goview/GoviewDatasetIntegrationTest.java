@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.asymmetric.KeyType;
 import com.jayway.jsonpath.JsonPath;
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -36,6 +40,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
+import top.continew.admin.common.context.UserContext;
+import top.continew.admin.common.context.UserContextHolder;
 import top.continew.admin.common.enums.DisEnableStatusEnum;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
@@ -52,6 +59,8 @@ import top.continew.admin.goview.model.resp.GoviewDatasetPreviewResp;
 import top.continew.admin.goview.service.GoviewDataSourceService;
 import top.continew.admin.goview.service.GoviewDatasetService;
 import top.continew.admin.it.BaseIntegrationTest;
+import top.continew.starter.auth.refresh.token.api.AuthSessionConstants;
+import top.continew.starter.auth.refresh.token.support.AccessSessionCache;
 import top.continew.starter.extension.tenant.util.TenantUtils;
 
 import jakarta.servlet.Filter;
@@ -64,6 +73,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -83,6 +93,7 @@ class GoviewDatasetIntegrationTest extends BaseIntegrationTest {
 
     private static final long TENANT_ID = 0L;
     private static final long USER_ID = 1L;
+    private static final String TENANT_HEADER = "X-Tenant-Id";
     private static final String EXTERNAL_TABLE = "goview_it_sales";
     private static final String AUTHORIZATION = "Authorization";
     private static final Pattern MYSQL_URL_PATTERN =
@@ -106,6 +117,12 @@ class GoviewDatasetIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private Environment environment;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private AccessSessionCache accessSessionCache;
+
     private MockMvc mockMvc;
     private Long dataSourceId;
     private Long datasetId;
@@ -115,16 +132,22 @@ class GoviewDatasetIntegrationTest extends BaseIntegrationTest {
     private String externalUrl;
     private String externalUser;
     private String externalPassword;
+    private String adminToken;
+    private String adminSessionId;
 
     @BeforeEach
     void setUp() throws Exception {
         this.prepareExternalDatabase();
         this.createDataSourceAndDatasets();
         this.prepareMockMvc();
+        this.loginAdmin();
     }
 
     @AfterEach
     void cleanUp() {
+        if (adminSessionId != null) {
+            accessSessionCache.invalidate(adminSessionId);
+        }
         if (limitedDatasetId != null) {
             jdbcTemplate.update("DELETE FROM goview_dataset WHERE id = ?", limitedDatasetId);
         }
@@ -297,6 +320,59 @@ class GoviewDatasetIntegrationTest extends BaseIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
     }
 
+    @Test
+    void shouldUpdateDatasetWithPathIdOnly() throws Exception {
+        String updatedName = "IT 数据集-修改后";
+        GoviewDatasetReq body = this.datasetRequest(datasetCode,
+            "SELECT region, amount FROM " + EXTERNAL_TABLE
+                + " WHERE amount >= :minAmount ORDER BY amount");
+        body.setName(updatedName);
+        body.setMaxRows(7);
+        String json = objectMapper.writeValueAsString(body);
+        assertThat(json).as("修改请求体不应携带 id").doesNotContain("\"id\":");
+
+        MvcResult result = this.putJson("/goview/admin/datasets/" + datasetId, json);
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat((String) JsonPath.read(result.getResponse().getContentAsString(), "$.code"))
+            .isEqualTo("0");
+        Map<String, Object> stored = jdbcTemplate.queryForMap(
+            "SELECT name, max_rows FROM goview_dataset WHERE id = ?", datasetId);
+        assertThat(stored.get("name")).isEqualTo(updatedName);
+        assertThat(((Number) stored.get("max_rows")).intValue()).isEqualTo(7);
+    }
+
+    @Test
+    void shouldUpdateDataSourceWithPathIdOnly() throws Exception {
+        String updatedName = "IT 外部销售库-修改后";
+        GoviewDataSourceReq body = new GoviewDataSourceReq();
+        body.setName(updatedName);
+        body.setCode("it_ext_sales");
+        body.setDbType(GoviewDataSourceTypeEnum.MYSQL);
+        body.setJdbcUrl(externalUrl);
+        body.setUsername(externalUser);
+        body.setPassword(null);
+        body.setPoolSize(3);
+        body.setQueryTimeout(2);
+        body.setStatus(DisEnableStatusEnum.ENABLE);
+        String json = objectMapper.writeValueAsString(body);
+        assertThat(json).as("修改请求体不应携带 id").doesNotContain("\"id\":");
+
+        MvcResult result = this
+            .putJson("/goview/admin/datasources/" + dataSourceId, json);
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat((String) JsonPath.read(result.getResponse().getContentAsString(), "$.code"))
+            .isEqualTo("0");
+        String storedPassword = jdbcTemplate.queryForObject(
+            "SELECT password FROM goview_datasource WHERE id = ?", String.class, dataSourceId);
+        Map<String, Object> stored = jdbcTemplate.queryForMap(
+            "SELECT name, pool_size, password FROM goview_datasource WHERE id = ?", dataSourceId);
+        assertThat(stored.get("name")).isEqualTo(updatedName);
+        assertThat(((Number) stored.get("pool_size")).intValue()).isEqualTo(3);
+        assertThat(stored.get("password")).as("留空密码不应覆盖已存密码").isEqualTo(storedPassword);
+    }
+
     private void prepareExternalDatabase() {
         jdbcTemplate.execute("DROP TABLE IF EXISTS " + EXTERNAL_TABLE);
         jdbcTemplate.execute("CREATE TABLE " + EXTERNAL_TABLE
@@ -399,6 +475,40 @@ class GoviewDatasetIntegrationTest extends BaseIntegrationTest {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
             .addFilters(filters.toArray(new Filter[0]))
             .build();
+    }
+
+    private void loginAdmin() {
+        adminSessionId = "it-admin-" + System.nanoTime();
+        SaTokenContextMockUtil.setMockContext();
+        try {
+            StpUtil.login(USER_ID, new SaLoginParameter().setTimeout(1800)
+                .setIsConcurrent(true)
+                .setMaxLoginCount(-1)
+                .setExtraData(Map.of(AuthSessionConstants.SESSION_ID_CLAIM, adminSessionId,
+                    "tenantId", TENANT_ID,
+                    "clientId", "it-client")));
+            adminToken = StpUtil.getTokenValue();
+            UserContext context = new UserContext();
+            context.setId(USER_ID);
+            context.setUsername("admin");
+            context.setTenantId(TENANT_ID);
+            context.setClientId("it-client");
+            context.setPermissions(Set.of("report:goview:dataset:edit",
+                "report:goview:datasource:edit"));
+            context.setRoleCodes(Set.of("super_admin"));
+            UserContextHolder.setContext(context);
+        } finally {
+            SaTokenContextMockUtil.clearContext();
+        }
+    }
+
+    private MvcResult putJson(String path, String body) throws Exception {
+        accessSessionCache.markValid(adminSessionId);
+        return mockMvc.perform(MockMvcRequestBuilders.put(path)
+            .header(AUTHORIZATION, "Bearer " + adminToken)
+            .header(TENANT_HEADER, String.valueOf(TENANT_ID))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body)).andReturn();
     }
 
     private String designToken(long tenantId) {
