@@ -46,6 +46,18 @@ public class GoviewException extends RuntimeException {
     }
 
     /**
+     * 构造方法
+     *
+     * @param httpStatus HTTP 状态码
+     * @param message    异常信息
+     * @param cause      原因
+     */
+    public GoviewException(int httpStatus, String message, Throwable cause) {
+        super(message, cause);
+        this.httpStatus = httpStatus;
+    }
+
+    /**
      * 创建业务失败异常（HTTP 200，信封 {@code code=500}）。
      *
      * @param message 异常信息

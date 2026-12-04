@@ -225,6 +225,12 @@ continew-starter.tenant:
     - 7000 # 能力开放
     - 8000 # 任务调度
 
+--- ### GoView 配置
+## 外部数据源连接网段白名单：数据源地址解析出的全部 IP 都须落在列表内才允许保存与执行，
+## 域名解析失败同样拒绝；留空即拒绝所有地址
+continew-starter.goview.datasource:
+  allowed-networks: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32
+
 --- ### 限流器配置
 continew-starter.rate-limiter:
   enabled: true

@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,12 +41,14 @@ import top.continew.admin.goview.model.req.GoviewProjectPublishReq;
 import top.continew.admin.goview.model.resp.GoviewProjectDetailResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.model.resp.GoviewUploadResp;
+import top.continew.admin.goview.service.GoviewDatasetService;
 import top.continew.admin.goview.service.GoviewProjectService;
 import top.continew.starter.log.annotation.Log;
 import top.continew.starter.web.annotation.ExcludeFromGlobalResponse;
 
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -72,6 +75,7 @@ public class GoviewRuntimeController {
     private static final String DEFAULT_PAGE_SIZE = "12";
 
     private final GoviewProjectService goviewProjectService;
+    private final GoviewDatasetService goviewDatasetService;
 
     /**
      * 分页查询项目列表。
@@ -199,5 +203,39 @@ public class GoviewRuntimeController {
     public GoViewResult<GoviewUploadResp> upload(@RequestPart("object") MultipartFile object)
         throws IOException {
         return GoViewResult.ok(goviewProjectService.upload(object));
+    }
+
+    /**
+     * 按编码执行数据集（GET）。
+     *
+     * @param code   数据集编码
+     * @param params 查询参数
+     * @return GoView 信封，{@code data} 为数据行
+     */
+    @Operation(summary = "执行数据集", description = "GET 查询参数按扁平映射传入，返回 GoView 信封")
+    @ExcludeFromGlobalResponse
+    @GetMapping("/dataset/{code}")
+    public GoViewResult<List<Map<String, Object>>> dataset(@PathVariable String code,
+        @RequestParam Map<String, String> params) {
+        GoviewPrincipal principal = GoviewContextHolder.require();
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        params.forEach(arguments::put);
+        return GoViewResult.ok(goviewDatasetService.executeRuntime(code, arguments, principal));
+    }
+
+    /**
+     * 按编码执行数据集（POST）。
+     *
+     * @param code   数据集编码
+     * @param params JSON 对象参数
+     * @return GoView 信封，{@code data} 为数据行
+     */
+    @Operation(summary = "执行数据集（POST）", description = "仅接受 JSON 对象参数")
+    @ExcludeFromGlobalResponse
+    @PostMapping("/dataset/{code}")
+    public GoViewResult<List<Map<String, Object>>> datasetPost(@PathVariable String code,
+        @RequestBody(required = false) Map<String, Object> params) {
+        GoviewPrincipal principal = GoviewContextHolder.require();
+        return GoViewResult.ok(goviewDatasetService.executeRuntime(code, params, principal));
     }
 }
