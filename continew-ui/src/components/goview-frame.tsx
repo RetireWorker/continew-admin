@@ -243,10 +243,14 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
           break
         case GOVIEW_CHILD_MESSAGES.preview: {
           // A separate Admin page in `view` mode keeps this designer mounted and its draft intact.
-          const popup = window.open(buildGoviewPreviewUrl(message.projectId), '_blank', 'noopener')
+          // `noopener` as a feature string makes window.open return null even on success, so sever
+          // the opener manually after detecting a real block instead.
+          const popup = window.open(buildGoviewPreviewUrl(message.projectId), '_blank')
           if (!popup) {
             toast.add({ title: '预览窗口被浏览器拦截，请允许弹窗', type: 'error' })
+            break
           }
+          popup.opener = null
           break
         }
       }
