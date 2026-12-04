@@ -34,7 +34,7 @@ import top.continew.admin.goview.auth.GoviewTokenService;
  * @since 5.0.0
  */
 @Configuration
-@EnableConfigurationProperties(GoviewProperties.class)
+@EnableConfigurationProperties({GoviewProperties.class, GoviewDataSourceProperties.class})
 public class GoviewConfiguration implements WebMvcConfigurer {
 
     private final GoviewProperties properties;

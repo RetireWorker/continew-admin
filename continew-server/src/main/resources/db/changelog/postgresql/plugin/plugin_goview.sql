@@ -66,3 +66,113 @@ WHERE p."deleted" = 0
       SELECT 1 FROM "tenant_package_menu" pm
       WHERE pm."package_id" = p."id" AND pm."menu_id" = m."menu_id"
   );
+
+-- changeset wyf:3
+-- comment GoView 外部数据源与数据集：建表、菜单及存量套餐授权
+CREATE TABLE IF NOT EXISTS "goview_datasource" (
+    "id"            int8          NOT NULL,
+    "tenant_id"     int8          NOT NULL,
+    "name"          varchar(100)  NOT NULL,
+    "code"          varchar(64)   NOT NULL,
+    "db_type"       varchar(32)   NOT NULL,
+    "jdbc_url"      varchar(500)  NOT NULL,
+    "username"      varchar(100)  NOT NULL,
+    "password"      varchar(500)  NOT NULL,
+    "pool_size"     int4          NOT NULL DEFAULT 5,
+    "query_timeout" int4          NOT NULL DEFAULT 30,
+    "status"        int2          NOT NULL DEFAULT 1,
+    "remarks"       varchar(500)  DEFAULT NULL,
+    "create_user"   int8          NOT NULL,
+    "create_time"   timestamp     NOT NULL,
+    "update_user"   int8          DEFAULT NULL,
+    "update_time"   timestamp     DEFAULT NULL,
+    "deleted"       int8          NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_goview_ds_code" UNIQUE ("tenant_id", "code", "deleted")
+);
+CREATE INDEX "idx_goview_ds_tenant" ON "goview_datasource" ("tenant_id", "deleted");
+COMMENT ON COLUMN "goview_datasource"."id"            IS 'ID';
+COMMENT ON COLUMN "goview_datasource"."tenant_id"     IS '租户ID';
+COMMENT ON COLUMN "goview_datasource"."name"          IS '数据源名称';
+COMMENT ON COLUMN "goview_datasource"."code"          IS '唯一编码';
+COMMENT ON COLUMN "goview_datasource"."db_type"       IS '库型：MYSQL/POSTGRESQL/ORACLE/DM';
+COMMENT ON COLUMN "goview_datasource"."jdbc_url"      IS 'JDBC 地址';
+COMMENT ON COLUMN "goview_datasource"."username"      IS '账号';
+COMMENT ON COLUMN "goview_datasource"."password"      IS '密码（字段加密密文）';
+COMMENT ON COLUMN "goview_datasource"."pool_size"     IS '最大连接数';
+COMMENT ON COLUMN "goview_datasource"."query_timeout" IS '单次查询超时（秒）';
+COMMENT ON COLUMN "goview_datasource"."status"        IS '状态（1：启用；2：停用）';
+COMMENT ON COLUMN "goview_datasource"."remarks"       IS '备注';
+COMMENT ON COLUMN "goview_datasource"."create_user"   IS '创建人';
+COMMENT ON COLUMN "goview_datasource"."create_time"   IS '创建时间';
+COMMENT ON COLUMN "goview_datasource"."update_user"   IS '修改人';
+COMMENT ON COLUMN "goview_datasource"."update_time"   IS '修改时间';
+COMMENT ON COLUMN "goview_datasource"."deleted"       IS '是否已删除（0：否；id：是）';
+COMMENT ON TABLE  "goview_datasource"                 IS 'GoView 数据源';
+
+CREATE TABLE IF NOT EXISTS "goview_dataset" (
+    "id"            int8          NOT NULL,
+    "tenant_id"     int8          NOT NULL,
+    "datasource_id" int8          NOT NULL,
+    "code"          varchar(64)   NOT NULL,
+    "name"          varchar(100)  NOT NULL,
+    "sql_text"      text          NOT NULL,
+    "params_json"   varchar(2000) DEFAULT NULL,
+    "max_rows"      int4          NOT NULL DEFAULT 2000,
+    "cache_seconds" int4          NOT NULL DEFAULT 0,
+    "status"        int2          NOT NULL DEFAULT 1,
+    "remarks"       varchar(500)  DEFAULT NULL,
+    "create_user"   int8          NOT NULL,
+    "create_time"   timestamp     NOT NULL,
+    "update_user"   int8          DEFAULT NULL,
+    "update_time"   timestamp     DEFAULT NULL,
+    "deleted"       int8          NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_goview_dataset_code" UNIQUE ("tenant_id", "code", "deleted")
+);
+CREATE INDEX "idx_goview_dataset_ds" ON "goview_dataset" ("datasource_id");
+COMMENT ON COLUMN "goview_dataset"."id"            IS 'ID';
+COMMENT ON COLUMN "goview_dataset"."tenant_id"     IS '租户ID';
+COMMENT ON COLUMN "goview_dataset"."datasource_id" IS '数据源ID';
+COMMENT ON COLUMN "goview_dataset"."code"          IS '唯一编码';
+COMMENT ON COLUMN "goview_dataset"."name"          IS '数据集名称';
+COMMENT ON COLUMN "goview_dataset"."sql_text"      IS '只读 SELECT';
+COMMENT ON COLUMN "goview_dataset"."params_json"   IS '参数定义 [{name,type,required,default}]';
+COMMENT ON COLUMN "goview_dataset"."max_rows"      IS '返回行数上限';
+COMMENT ON COLUMN "goview_dataset"."cache_seconds" IS '结果缓存秒数（0 不缓存）';
+COMMENT ON COLUMN "goview_dataset"."status"        IS '状态（1：启用；2：停用）';
+COMMENT ON COLUMN "goview_dataset"."remarks"       IS '备注';
+COMMENT ON COLUMN "goview_dataset"."create_user"   IS '创建人';
+COMMENT ON COLUMN "goview_dataset"."create_time"   IS '创建时间';
+COMMENT ON COLUMN "goview_dataset"."update_user"   IS '修改人';
+COMMENT ON COLUMN "goview_dataset"."update_time"   IS '修改时间';
+COMMENT ON COLUMN "goview_dataset"."deleted"       IS '是否已删除（0：否；id：是）';
+COMMENT ON TABLE  "goview_dataset"                  IS 'GoView 数据集';
+
+-- 数据源与数据集管理页及其按钮挂在报表中心下；权限码只由管理员角色持有
+INSERT INTO "sys_menu"
+("id", "title", "parent_id", "type", "path", "name", "component", "redirect", "icon", "is_external", "is_cache", "is_hidden", "permission", "sort", "status", "create_user", "create_time")
+VALUES
+(9040, '数据源管理', 9000, 2, '/reports/datasources', 'ReportDatasource', 'reports/datasources/index', NULL, 'database', false, false, false, 'report:goview:datasource:list', 4, 1, 1, NOW()),
+(9041, '新增', 9040, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:datasource:create', 1, 1, 1, NOW()),
+(9042, '修改', 9040, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:datasource:edit', 2, 1, 1, NOW()),
+(9043, '删除', 9040, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:datasource:delete', 3, 1, 1, NOW()),
+(9044, '测试连接', 9040, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:datasource:test', 4, 1, 1, NOW()),
+(9050, '数据集管理', 9000, 2, '/reports/datasets', 'ReportDataset', 'reports/datasets/index', NULL, 'table-2', false, false, false, 'report:goview:dataset:list', 5, 1, 1, NOW()),
+(9051, '新增', 9050, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:dataset:create', 1, 1, 1, NOW()),
+(9052, '修改', 9050, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:dataset:edit', 2, 1, 1, NOW()),
+(9053, '删除', 9050, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:dataset:delete', 3, 1, 1, NOW());
+
+INSERT INTO "tenant_package_menu" ("package_id", "menu_id")
+SELECT p."id", m."menu_id"
+FROM "tenant_package" p
+CROSS JOIN (
+    SELECT 9040 AS "menu_id" UNION ALL SELECT 9041 UNION ALL SELECT 9042
+    UNION ALL SELECT 9043 UNION ALL SELECT 9044 UNION ALL SELECT 9050
+    UNION ALL SELECT 9051 UNION ALL SELECT 9052 UNION ALL SELECT 9053
+) m
+WHERE p."deleted" = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM "tenant_package_menu" pm
+      WHERE pm."package_id" = p."id" AND pm."menu_id" = m."menu_id"
+  );
