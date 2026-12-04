@@ -41,6 +41,12 @@
             <artifactId>continew-plugin-schedule</artifactId>
         </dependency>
 
+        <!-- GoView 大屏适配插件 -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>continew-plugin-goview</artifactId>
+        </dependency>
+
         <!-- ContiNew Starter 链路追踪模块 -->
         <dependency>
             <groupId>top.continew.starter</groupId>

@@ -19,6 +19,7 @@
         <module>continew-plugin-open</module>
         <module>continew-plugin-tenant</module>
         <module>continew-plugin-schedule</module>
+        <module>continew-plugin-goview</module>
     </modules>
 
     <dependencies>

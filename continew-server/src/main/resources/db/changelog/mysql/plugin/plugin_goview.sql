@@ -1,0 +1,52 @@
+-- liquibase formatted sql
+
+-- changeset wyf:1
+-- comment 初始化 GoView 大屏适配插件数据表及菜单
+CREATE TABLE IF NOT EXISTS `goview_project` (
+    `id`                bigint       NOT NULL                     COMMENT 'ID',
+    `tenant_id`         bigint       NOT NULL                     COMMENT '租户ID',
+    `project_name`      varchar(100) NOT NULL                     COMMENT '项目名称',
+    `state`             tinyint      NOT NULL DEFAULT -1          COMMENT '发布状态（-1：未发布；1：已发布）',
+    `index_image`       varchar(500) DEFAULT NULL                 COMMENT '缩略图地址',
+    `remarks`           varchar(500) DEFAULT NULL                 COMMENT '备注',
+    `draft_content`     longtext                                  COMMENT '草稿内容',
+    `published_content` longtext                                  COMMENT '已发布快照',
+    `published_version` int          NOT NULL DEFAULT 0           COMMENT '发布版本号',
+    `version`           int          NOT NULL DEFAULT 0           COMMENT '乐观锁版本',
+    `create_user`       bigint       NOT NULL                     COMMENT '创建人',
+    `create_time`       datetime     NOT NULL                     COMMENT '创建时间',
+    `update_user`       bigint       DEFAULT NULL                 COMMENT '修改人',
+    `update_time`       datetime     DEFAULT NULL                 COMMENT '修改时间',
+    `deleted`           bigint       NOT NULL DEFAULT 0           COMMENT '是否已删除（0：否；id：是）',
+    PRIMARY KEY (`id`),
+    INDEX `idx_goview_project_tenant` (`tenant_id`, `deleted`),
+    INDEX `idx_goview_project_state` (`tenant_id`, `state`, `deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='GoView 大屏项目';
+
+-- 初始化默认菜单（9000 段：原代码生成器菜单已由 plugin_generator_removal.sql 清理）
+INSERT INTO `sys_menu`
+(`id`, `title`, `parent_id`, `type`, `path`, `name`, `component`, `redirect`, `icon`, `is_external`, `is_cache`, `is_hidden`, `permission`, `sort`, `status`, `create_user`, `create_time`)
+VALUES
+(9000, '报表中心', 0, 1, '/reports', 'Reports', 'Layout', '/reports/list', 'chart', b'0', b'0', b'0', NULL, 9, 1, 1, NOW()),
+(9010, '报表列表', 9000, 2, '/reports/list', 'ReportList', 'reports/list/index', NULL, 'list', b'0', b'0', b'0', 'report:goview:list', 1, 1, 1, NOW()),
+(9011, '新建', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:create', 1, 1, 1, NOW()),
+(9012, '发布', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:publish', 2, 1, 1, NOW()),
+(9013, '删除', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:delete', 3, 1, 1, NOW()),
+(9020, '报表设计', 9000, 2, '/reports/design', 'ReportDesign', 'reports/design/index', NULL, 'palette', b'0', b'0', b'0', 'report:goview:design', 2, 1, 1, NOW()),
+(9030, '报表查看', 9000, 2, '/reports/view', 'ReportView', 'reports/view/index', NULL, 'eye', b'0', b'0', b'0', 'report:goview:view', 3, 1, 1, NOW());
+
+-- changeset wyf:2
+-- comment 为存量租户套餐授权报表中心菜单
+-- 新菜单对存量套餐不可见，补齐授权；已含该菜单的套餐不重复插入
+INSERT INTO `tenant_package_menu` (`package_id`, `menu_id`)
+SELECT p.`id`, m.`menu_id`
+FROM `tenant_package` p
+CROSS JOIN (
+    SELECT 9000 AS `menu_id` UNION ALL SELECT 9010 UNION ALL SELECT 9011
+    UNION ALL SELECT 9012 UNION ALL SELECT 9013 UNION ALL SELECT 9020 UNION ALL SELECT 9030
+) m
+WHERE p.`deleted` = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM `tenant_package_menu` pm
+      WHERE pm.`package_id` = p.`id` AND pm.`menu_id` = m.`menu_id`
+  );

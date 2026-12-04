@@ -1,0 +1,165 @@
+/*
+ * Copyright (c) 2022-present Charles7c Authors. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package top.continew.admin.goview.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import top.continew.admin.common.config.TenantExtensionProperties;
+import top.continew.admin.common.context.UserContextHolder;
+import top.continew.admin.goview.auth.GoviewPrincipal;
+import top.continew.admin.goview.auth.GoviewScope;
+import top.continew.admin.goview.auth.GoviewTokenService;
+import top.continew.admin.goview.exception.GoviewException;
+import top.continew.admin.goview.model.query.GoviewProjectQuery;
+import top.continew.admin.goview.model.req.GoviewLaunchReq;
+import top.continew.admin.goview.model.resp.GoviewLaunchResp;
+import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
+import top.continew.admin.goview.service.GoviewProjectService;
+import top.continew.starter.core.exception.BusinessException;
+import top.continew.starter.extension.crud.model.resp.PageResp;
+
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * GoView 管理 API
+ *
+ * <p>
+ * 供 Admin 宿主页调用，走 Sa-Token 登录态与 {@code report:goview:*} 权限码，响应使用 Admin 统一封装。
+ * </p>
+ *
+ * @author wyf
+ * @since 5.0.0
+ */
+@Tag(name = "GoView 管理 API")
+@RestController
+@RequestMapping("/goview/admin")
+@RequiredArgsConstructor
+public class GoviewAdminController {
+
+    private final GoviewProjectService goviewProjectService;
+    private final GoviewTokenService goviewTokenService;
+    private final TenantExtensionProperties tenantExtensionProperties;
+
+    /**
+     * 签发进入 GoView 所需的短时令牌。
+     *
+     * @param req 启动参数
+     * @return 令牌及会话信息
+     */
+    @Operation(summary = "启动 GoView",
+        description = "按模式校验 report:goview:design 或 report:goview:view 权限，签发 15 分钟短时令牌")
+    @PostMapping("/launch")
+    public GoviewLaunchResp launch(@Valid @RequestBody GoviewLaunchReq req) {
+        GoviewScope scope = GoviewScope.of(req.getMode());
+        StpUtil.checkPermission(scope.getPermission());
+        Long userId = UserContextHolder.getUserId();
+        Long tenantId = this.resolveTenantId();
+        GoviewPrincipal principal =
+            new GoviewPrincipal(userId, tenantId, scope, req.getProjectId());
+        if (req.getProjectId() != null) {
+            // 项目必须属于当前租户，否则不签发
+            this.toBusiness(() -> goviewProjectService.getData(req.getProjectId(), principal));
+        }
+        return GoviewLaunchResp.builder()
+            .token(goviewTokenService.issue(principal))
+            .expiresIn(goviewTokenService.getTtlSeconds())
+            .tenantId(String.valueOf(tenantId))
+            .userId(String.valueOf(userId))
+            .mode(scope.getCode())
+            .projectId(req.getProjectId() == null ? null : String.valueOf(req.getProjectId()))
+            .build();
+    }
+
+    /**
+     * 分页查询当前租户的项目（宿主列表页）。
+     *
+     * @param query 查询参数
+     * @return 分页结果
+     */
+    @Operation(summary = "分页查询项目", description = "宿主列表页使用")
+    @SaCheckPermission("report:goview:list")
+    @GetMapping("/projects")
+    public PageResp<GoviewProjectItemResp> page(@Valid GoviewProjectQuery query) {
+        GoviewPrincipal principal = this.adminPrincipal();
+        return PageResp.build(this.toBusiness(() -> goviewProjectService.page(query.getPage(),
+            query.getSize(), query.getKeywords(), principal)));
+    }
+
+    /**
+     * 取消发布项目。
+     *
+     * @param id 项目 ID
+     */
+    @Operation(summary = "取消发布", description = "仅变更发布状态，保留已发布快照")
+    @SaCheckPermission("report:goview:publish")
+    @PostMapping("/projects/{id}/unpublish")
+    public void unpublish(@PathVariable Long id) {
+        GoviewPrincipal principal = this.adminPrincipal();
+        this.toBusiness(() -> {
+            goviewProjectService.publish(id, -1, principal);
+            return null;
+        });
+    }
+
+    /**
+     * 删除项目。
+     *
+     * @param id 项目 ID
+     */
+    @Operation(summary = "删除项目", description = "宿主侧删除")
+    @SaCheckPermission("report:goview:delete")
+    @DeleteMapping("/projects/{id}")
+    public void delete(@PathVariable Long id) {
+        GoviewPrincipal principal = this.adminPrincipal();
+        this.toBusiness(() -> {
+            goviewProjectService.delete(List.of(id), principal);
+            return null;
+        });
+    }
+
+    private Long resolveTenantId() {
+        Long tenantId = UserContextHolder.getTenantId();
+        // 租户插件关闭时登录态没有租户归属，数据统一落在默认租户
+        return tenantId == null ? tenantExtensionProperties.getDefaultTenantId() : tenantId;
+    }
+
+    private GoviewPrincipal adminPrincipal() {
+        return new GoviewPrincipal(UserContextHolder.getUserId(), this.resolveTenantId(),
+            GoviewScope.DESIGN, null);
+    }
+
+    // 管理端走 Admin 统一异常处理，GoviewException 需转换为业务异常才能回传提示信息
+    private <T> T toBusiness(Supplier<T> supplier) {
+        try {
+            return supplier.get();
+        } catch (GoviewException e) {
+            throw new BusinessException(e.getMessage());
+        }
+    }
+}

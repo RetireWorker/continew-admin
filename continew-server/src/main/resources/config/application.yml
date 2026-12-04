@@ -265,6 +265,11 @@ sa-token:
     jwt-enabled: true
     # 持久层配置
     dao.type: REDIS
+    # 安全配置（排路径由不走 Sa-Token 登录校验，由对应插件自行鉴权）
+    security:
+      excludes:
+        # GoView 运行时接口：使用 Goview 短时令牌，由 GoviewAuthInterceptor 鉴权
+        - /goview/runtime/**
 
 --- ### MyBatis Plus 配置
 mybatis-plus:
