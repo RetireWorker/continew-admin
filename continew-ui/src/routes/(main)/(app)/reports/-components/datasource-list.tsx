@@ -19,7 +19,7 @@ import {
   GOVIEW_PERMISSIONS,
   goviewKeys,
   listGoviewDatasources,
-  testGoviewDatasource,
+  runGoviewTestConnection,
   type GoviewDatasourcePageQuery,
   type GoviewDatasourceReq,
   type GoviewDatasourceResp,
@@ -98,10 +98,10 @@ export function DatasourceList() {
     setTestingId(datasource.id)
 
     try {
-      await testGoviewDatasource(toTestReqFromRow(datasource))
-      toast.add({ title: `「${datasource.name}」连接成功`, type: 'success' })
-    } catch {
-      // The HTTP layer already toasted the backend reason (网段越界、鉴权失败、连接超时).
+      await runGoviewTestConnection(toTestReqFromRow(datasource), {
+        onSuccess: () => toast.add({ title: `「${datasource.name}」连接成功`, type: 'success' }),
+        onFailure: message => toast.add({ title: message, type: 'error' })
+      })
     } finally {
       setTestingId(null)
     }

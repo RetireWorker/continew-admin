@@ -31,7 +31,7 @@ import {
   GOVIEW_DB_TYPE_LABELS,
   GOVIEW_JDBC_DANGEROUS_PARAM_PATTERN,
   goviewKeys,
-  testGoviewDatasource,
+  runGoviewTestConnection,
   updateGoviewDatasource,
   type GoviewDatasourceReq,
   type GoviewDatasourceResp,
@@ -217,12 +217,14 @@ export function DatasourceFormDialog({ datasource, open, onClose }: DatasourceFo
         setIsTesting(true)
 
         try {
-          await testGoviewDatasource(datasource ? { ...body, datasourceId: datasource.id } : body)
-          setTestedFingerprint(fingerprintOf(value))
-          void queryClient.invalidateQueries({ queryKey: goviewKeys.datasourcesRoot() })
-          toast.add({ title: '连接成功', type: 'success' })
-        } catch {
-          // The HTTP layer toasted the backend reason (网段越界、鉴权失败、超时); stay open for a fix.
+          await runGoviewTestConnection(datasource ? { ...body, datasourceId: datasource.id } : body, {
+            onSuccess: () => {
+              setTestedFingerprint(fingerprintOf(value))
+              void queryClient.invalidateQueries({ queryKey: goviewKeys.datasourcesRoot() })
+              toast.add({ title: '连接成功', type: 'success' })
+            },
+            onFailure: message => toast.add({ title: message, type: 'error' })
+          })
         } finally {
           setIsTesting(false)
         }

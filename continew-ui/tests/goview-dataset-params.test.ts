@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  extractGoviewSqlPlaceholders,
-  parseGoviewDatasetParams,
-  serializeGoviewDatasetParams,
-  type GoviewDatasourceResp
-} from '@/lib/api/goview'
+import { extractGoviewSqlPlaceholders, toGoviewDatasetParams, type GoviewDatasourceResp } from '@/lib/api/goview'
 import { toTestReqFromRow } from '@/routes/(main)/(app)/reports/-components/datasource-list'
-import { diffSqlAndParams, validateRows } from '@/routes/(main)/(app)/reports/-components/dataset-form-drawer'
+import {
+  diffSqlAndParams,
+  toDatasetReq,
+  validateRows
+} from '@/routes/(main)/(app)/reports/-components/dataset-form-drawer'
 import {
   formatPreviewCell,
   missingPreviewParams,
@@ -15,42 +14,52 @@ import {
 } from '@/routes/(main)/(app)/reports/-components/dataset-preview-panel'
 import { validateJdbcUrl } from '@/routes/(main)/(app)/reports/-components/datasource-form-dialog'
 
-describe('params_json round trip', () => {
-  it('reads the plan wire shape', () => {
-    const json = '[{"name":"year","type":"NUMBER","required":true,"default":"2026"}]'
-    expect(parseGoviewDatasetParams(json)).toEqual([{ name: 'year', type: 'NUMBER', required: true, default: '2026' }])
+describe('dataset params wire contract', () => {
+  const formValues = {
+    datasourceId: '7',
+    name: ' 按区域统计销售 ',
+    code: ' sales_by_region ',
+    sqlText: ' select * from t where year = :year ',
+    maxRows: '2000',
+    cacheSeconds: '0',
+    status: 1 as const,
+    remarks: ' '
+  }
+
+  it('submits params as an array of name/type/required/defaultValue and no params_json', () => {
+    const body = toDatasetReq(formValues, [
+      { id: 'p1', name: ' year ', type: 'NUMBER', required: true, default: ' 2026 ' },
+      { id: 'p2', name: '', type: 'STRING', required: false, default: '' }
+    ])
+
+    expect(Object.keys(body)).not.toContain('params_json')
+    expect(body).not.toHaveProperty('paramsJson')
+    expect(body.params).toEqual([{ name: 'year', type: 'NUMBER', required: true, defaultValue: '2026' }])
+    expect(body).toEqual({
+      datasourceId: '7',
+      code: 'sales_by_region',
+      name: '按区域统计销售',
+      sqlText: 'select * from t where year = :year',
+      params: [{ name: 'year', type: 'NUMBER', required: true, defaultValue: '2026' }],
+      maxRows: 2000,
+      cacheSeconds: 0,
+      status: 1,
+      remarks: null
+    })
   })
 
-  it('drops unusable entries instead of breaking the list', () => {
-    expect(parseGoviewDatasetParams(null)).toEqual([])
-    expect(parseGoviewDatasetParams('')).toEqual([])
-    expect(parseGoviewDatasetParams('not json')).toEqual([])
-    expect(parseGoviewDatasetParams('{"name":"year"}')).toEqual([])
-    expect(parseGoviewDatasetParams('[1,null,{},{"name":""},{"name":"ok"}]')).toEqual([
-      { name: 'ok', type: 'STRING', required: false, default: null }
+  it('reads the params array the backend returns, tolerating unusable entries', () => {
+    expect(toGoviewDatasetParams(null)).toEqual([])
+    expect(toGoviewDatasetParams('not an array')).toEqual([])
+    expect(toGoviewDatasetParams([1, null, {}, { name: '' }, { name: 'ok' }])).toEqual([
+      { name: 'ok', type: 'STRING', required: false, defaultValue: null }
     ])
   })
 
   it('coerces an unknown type to STRING so the editor cannot emit a bogus value', () => {
-    expect(parseGoviewDatasetParams('[{"name":"a","type":"BLOB"}]')).toEqual([
-      { name: 'a', type: 'STRING', required: false, default: null }
+    expect(toGoviewDatasetParams([{ name: 'a', type: 'BLOB' }])).toEqual([
+      { name: 'a', type: 'STRING', required: false, defaultValue: null }
     ])
-  })
-
-  it('stores null for an empty table and trims when writing back', () => {
-    expect(serializeGoviewDatasetParams([])).toBeNull()
-    expect(serializeGoviewDatasetParams([{ name: '  ', type: 'STRING', required: true }])).toBeNull()
-    expect(
-      serializeGoviewDatasetParams([
-        { name: ' year ', type: 'NUMBER', required: true, default: '  ' },
-        { name: 'flag', type: 'BOOLEAN', required: false, default: 'true' }
-      ])
-    ).toEqual(
-      JSON.stringify([
-        { name: 'year', type: 'NUMBER', required: true, default: null },
-        { name: 'flag', type: 'BOOLEAN', required: false, default: 'true' }
-      ])
-    )
   })
 })
 
@@ -117,9 +126,9 @@ describe('preview parameter handling', () => {
 
   it('blocks the run when a required parameter has neither value nor default', () => {
     const params = [
-      { name: 'year', type: 'NUMBER' as const, required: true, default: null },
-      { name: 'region', type: 'STRING' as const, required: true, default: '华东' },
-      { name: 'note', type: 'STRING' as const, required: false, default: null }
+      { name: 'year', type: 'NUMBER' as const, required: true, defaultValue: null },
+      { name: 'region', type: 'STRING' as const, required: true, defaultValue: '华东' },
+      { name: 'note', type: 'STRING' as const, required: false, defaultValue: null }
     ]
 
     expect(missingPreviewParams(params, {})).toEqual(['year'])

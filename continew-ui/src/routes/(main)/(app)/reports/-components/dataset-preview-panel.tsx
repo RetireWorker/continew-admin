@@ -77,7 +77,7 @@ export function toPreviewParamValue(raw: string, type: GoviewDatasetParam['type'
 export function missingPreviewParams(params: readonly GoviewDatasetParam[], values: Record<string, string>): string[] {
   return params
     .filter(param => param.required)
-    .filter(param => !values[param.name]?.trim() && !String(param.default ?? '').trim())
+    .filter(param => !values[param.name]?.trim() && !String(param.defaultValue ?? '').trim())
     .map(param => param.name)
 }
 
@@ -108,14 +108,14 @@ export function DatasetPreviewPanel({ datasetId, params, className }: DatasetPre
   // parent cannot turn this into a render loop, and a value the user cleared is not re-seeded.
   React.useEffect(() => {
     setValues(current => {
-      const missing = params.filter(param => current[param.name] === undefined && param.default)
+      const missing = params.filter(param => current[param.name] === undefined && param.defaultValue)
       if (missing.length === 0) {
         return current
       }
 
       const next = { ...current }
       for (const param of missing) {
-        next[param.name] = String(param.default)
+        next[param.name] = String(param.defaultValue)
       }
       return next
     })
@@ -186,7 +186,7 @@ export function DatasetPreviewPanel({ datasetId, params, className }: DatasetPre
                 <Input
                   id={`preview-${param.name}`}
                   value={values[param.name] ?? ''}
-                  placeholder={param.default ? String(param.default) : PLACEHOLDERS[param.type]}
+                  placeholder={param.defaultValue ? String(param.defaultValue) : PLACEHOLDERS[param.type]}
                   disabled={isRunning}
                   className={param.type === 'DATE' ? 'font-mono text-xs' : undefined}
                   onChange={event => setValues(current => ({ ...current, [param.name]: event.target.value }))}

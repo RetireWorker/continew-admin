@@ -27,8 +27,7 @@ import {
   goviewKeys,
   DATASOURCE_OPTION_PAGE_SIZE,
   listGoviewDatasourceOptions,
-  parseGoviewDatasetParams,
-  serializeGoviewDatasetParams,
+  toGoviewDatasetParams,
   updateGoviewDataset,
   type GoviewDatasetParam,
   type GoviewDatasetParamType,
@@ -38,11 +37,11 @@ import {
 
 import { DatasetPreviewPanel } from './dataset-preview-panel'
 
-/** Mirrors `RegexConstants.GENERAL_CODE`, which the backend applies to 编码. */
-const CODE_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{1,29}$/
+/** Mirrors `GoviewDatasetReq` on the backend: lowercase letters, digits, dash and underscore. */
+const CODE_PATTERN = /^[a-z][a-z0-9_-]*$/
 
-/** A parameter name is also a SQL named placeholder, so it must be a plain identifier. */
-const PARAM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/
+/** Mirrors `GoviewDatasetParamReq`: a letter first, then letters, digits or underscores. */
+const PARAM_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
 
 /** `${}` interpolation is rejected outright (plan §5.3); the server rejects it too. */
 const INTERPOLATION_PATTERN = /\$\{|\$\(/
@@ -58,13 +57,13 @@ const integerField = (label: string, min: number, max: number) =>
 const formSchema = z.object({
   datasourceId: z.string().min(1, '请选择数据源'),
   name: z.string().trim().min(1, '请输入数据集名称').max(100, '名称长度不能超过 100 个字符'),
-  code: z.string().trim().regex(CODE_PATTERN, '编码长度为 2-30 个字符，支持大小写字母、数字、下划线，以字母开头'),
+  code: z.string().trim().regex(CODE_PATTERN, '编码需以小写字母开头，仅含小写字母、数字、中划线和下划线'),
   sqlText: z
     .string()
     .min(1, '请输入查询 SQL')
     .max(20000, 'SQL 长度不能超过 20000 个字符')
     .refine(value => !INTERPOLATION_PATTERN.test(value), '不支持 ${} 拼接，请使用 :name 命名参数'),
-  maxRows: integerField('行数上限', 1, 100000),
+  maxRows: integerField('行数上限', 1, 10000),
   cacheSeconds: integerField('缓存秒数', 0, 86400),
   status: z.number().int().min(1).max(2),
   remarks: z.string().trim().max(500, '备注长度不能超过 500 个字符')
@@ -105,7 +104,7 @@ function toParamRows(params: readonly GoviewDatasetParam[]): ParamRow[] {
     name: param.name,
     type: param.type,
     required: param.required,
-    default: param.default ?? ''
+    default: param.defaultValue ?? ''
   }))
 }
 
@@ -124,18 +123,35 @@ export function diffSqlAndParams(
   }
 }
 
-/** The form's parameter rows serialized for the wire, or `null` when none are usable. */
-function rowsToParamsJson(rows: readonly ParamRow[]): string | null {
-  const params: GoviewDatasetParam[] = rows
+/** The form's parameter rows in the backend wire shape; blank rows are dropped. */
+function rowsToParams(rows: readonly ParamRow[]): GoviewDatasetParam[] {
+  return rows
     .filter(row => row.name.trim())
     .map(row => ({
       name: row.name.trim(),
       type: row.type,
       required: row.required,
-      default: row.default.trim() || null
+      defaultValue: row.default.trim() || null
     }))
+}
 
-  return serializeGoviewDatasetParams(params)
+/**
+ * Builds the exact request body sent by the form.
+ *
+ * Exported so a test can pin the field names against the backend DTO without mounting the drawer.
+ */
+export function toDatasetReq(values: FormValues, rows: readonly ParamRow[]): GoviewDatasetReq {
+  return {
+    datasourceId: values.datasourceId,
+    code: values.code.trim(),
+    name: values.name.trim(),
+    sqlText: values.sqlText.trim(),
+    params: rowsToParams(rows),
+    maxRows: Number(values.maxRows),
+    cacheSeconds: Number(values.cacheSeconds),
+    status: values.status as GoviewDatasetReq['status'],
+    remarks: values.remarks.trim() || null
+  }
 }
 
 interface DatasetFormDrawerProps {
@@ -198,17 +214,7 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
         return
       }
 
-      const body: GoviewDatasetReq = {
-        datasourceId: value.datasourceId,
-        code: value.code.trim(),
-        name: value.name.trim(),
-        sqlText: value.sqlText.trim(),
-        paramsJson: rowsToParamsJson(rows),
-        maxRows: Number(value.maxRows),
-        cacheSeconds: Number(value.cacheSeconds),
-        status: value.status as GoviewDatasetReq['status'],
-        remarks: value.remarks.trim() || null
-      }
+      const body = toDatasetReq(value, rows)
 
       try {
         if (isCreate) {
@@ -256,7 +262,7 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
         : { ...EMPTY_FORM, datasourceId: options[0]?.value ?? '' },
     apply: values => form.reset(values, { keepDefaultValues: true }),
     onFilled: ({ isEdit: editing, record }) => {
-      setRows(editing && record ? toParamRows(parseGoviewDatasetParams(record.paramsJson)) : [])
+      setRows(editing && record ? toParamRows(toGoviewDatasetParams(record.params)) : [])
       setRowsError(null)
     }
   })
@@ -316,7 +322,7 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
   const isSubmitting = useSelector(form.store, state => state.isSubmitting)
   const declaredParams: GoviewDatasetParam[] = rows
     .filter(row => row.name.trim())
-    .map(row => ({ name: row.name.trim(), type: row.type, required: row.required, default: row.default || null }))
+    .map(row => ({ name: row.name.trim(), type: row.type, required: row.required, defaultValue: row.default || null }))
 
   return (
     <EntityDrawer
@@ -623,7 +629,7 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
                           name="maxRows"
                           type="number"
                           min={1}
-                          max={100000}
+                          max={10000}
                           value={field.state.value}
                           onChange={event => field.handleChange(event.target.value)}
                           onBlur={field.handleBlur}
@@ -750,7 +756,7 @@ export function validateRows(sqlText: string, rows: readonly ParamRow[]): string
 
   for (const row of named) {
     if (!PARAM_NAME_PATTERN.test(row.name.trim())) {
-      return `参数名「${row.name}」不合法：需以字母或下划线开头，仅含字母、数字、下划线`
+      return `参数名「${row.name}」不合法：需以字母开头，仅含字母、数字、下划线`
     }
   }
 
