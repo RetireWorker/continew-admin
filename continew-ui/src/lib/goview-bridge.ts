@@ -15,7 +15,8 @@ export const GOVIEW_CHILD_MESSAGES = {
   authExpired: 'GOVIEW_AUTH_EXPIRED',
   dirty: 'GOVIEW_DIRTY',
   saved: 'GOVIEW_SAVED',
-  error: 'GOVIEW_ERROR'
+  error: 'GOVIEW_ERROR',
+  preview: 'GOVIEW_PREVIEW'
 } as const
 
 /** Messages this page sends to the GoView frame. */
@@ -45,6 +46,7 @@ export type GoviewChildMessage =
   | { readonly type: 'GOVIEW_DIRTY'; readonly dirty: boolean }
   | { readonly type: 'GOVIEW_SAVED'; readonly at: string }
   | { readonly type: 'GOVIEW_ERROR'; readonly code: number; readonly message: string }
+  | { readonly type: 'GOVIEW_PREVIEW'; readonly projectId: string }
 
 /** GoView is a hash-routed application, so the project id belongs inside the fragment. */
 const HASH_PATH: Record<GoviewMode, string> = {
@@ -102,6 +104,16 @@ export function buildGoviewSrc(base: string, mode: GoviewMode, projectId: string
 }
 
 /**
+ * Host preview address for a project: `/reports/view?reportId={id}`.
+ *
+ * The preview opens as a separate Admin page in `view` mode, so it needs no GoView token in the URL;
+ * `projectId` is escaped because it comes from a frame message.
+ */
+export function buildGoviewPreviewUrl(projectId: string) {
+  return `/reports/view?reportId=${encodeURIComponent(projectId)}`
+}
+
+/**
  * Whether a `message` event may drive the bridge.
  *
  * Both checks are required. `origin` alone is not enough: another frame, window.open'd tab or the
@@ -129,15 +141,15 @@ export type EventSourceLike = MessageEventSource | null
 /**
  * Parses an untrusted frame payload into a known message.
  *
- * Anything else (a script-injected string, a foreign `type`, a dirty flag that is not a boolean)
- * returns `null` so the caller ignores it instead of acting on a partial shape.
+ * Anything else (a script-injected string, a foreign `type`, a dirty flag that is not a boolean, an
+ * empty preview id) returns `null` so the caller ignores it instead of acting on a partial shape.
  */
 export function parseGoviewMessage(data: unknown): GoviewChildMessage | null {
   if (typeof data !== 'object' || data === null) {
     return null
   }
 
-  const { type, dirty, at, code, message } = data as Record<string, unknown>
+  const { type, dirty, at, code, message, projectId } = data as Record<string, unknown>
 
   switch (type) {
     case GOVIEW_CHILD_MESSAGES.ready:
@@ -151,6 +163,10 @@ export function parseGoviewMessage(data: unknown): GoviewChildMessage | null {
     case GOVIEW_CHILD_MESSAGES.error:
       return typeof code === 'number' && typeof message === 'string'
         ? { type: GOVIEW_CHILD_MESSAGES.error, code, message }
+        : null
+    case GOVIEW_CHILD_MESSAGES.preview:
+      return typeof projectId === 'string' && projectId.trim() !== ''
+        ? { type: GOVIEW_CHILD_MESSAGES.preview, projectId }
         : null
     default:
       return null

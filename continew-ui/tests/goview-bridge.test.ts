@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildGoviewInit,
+  buildGoviewPreviewUrl,
   buildGoviewSrc,
   GOVIEW_PARENT_MESSAGES,
   goviewBaseFromEnv,
@@ -54,6 +55,14 @@ describe('buildGoviewSrc', () => {
 
     expect(src).toBe('/goview/#/chart/home/..%2Fx%3Fy%3D1%23z')
     expect(src).not.toMatch(/token|authorization/i)
+  })
+})
+
+describe('buildGoviewPreviewUrl', () => {
+  it('points at the host preview page without a token in the address', () => {
+    expect(buildGoviewPreviewUrl('42')).toBe('/reports/view?reportId=42')
+    expect(buildGoviewPreviewUrl('../x?y=1#z')).toBe('/reports/view?reportId=..%2Fx%3Fy%3D1%23z')
+    expect(buildGoviewPreviewUrl('42')).not.toMatch(/token|authorization/i)
   })
 })
 
@@ -114,6 +123,17 @@ describe('parseGoviewMessage', () => {
       code: 413,
       message: '内容过大'
     })
+    expect(parseGoviewMessage({ type: 'GOVIEW_PREVIEW', projectId: '42' })).toEqual({
+      type: 'GOVIEW_PREVIEW',
+      projectId: '42'
+    })
+  })
+
+  it('accepts a preview id only when it is a non-empty string', () => {
+    for (const projectId of ['', '   ', 42, null, undefined, true, {}]) {
+      expect(parseGoviewMessage({ type: 'GOVIEW_PREVIEW', projectId })).toBeNull()
+    }
+    expect(parseGoviewMessage({ type: 'GOVIEW_PREVIEW' })).toBeNull()
   })
 
   it('ignores payloads that are not a known message shape', () => {

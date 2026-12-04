@@ -23,6 +23,7 @@ import { launchGoview, type GoviewLaunchResp } from '@/lib/api/goview'
 import { API_BASE_URL } from '@/lib/http'
 import {
   buildGoviewInit,
+  buildGoviewPreviewUrl,
   buildGoviewSrc,
   GOVIEW_CHILD_MESSAGES,
   GOVIEW_PARENT_MESSAGES,
@@ -240,6 +241,14 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
         case GOVIEW_CHILD_MESSAGES.error:
           toast.add({ title: message.message || '报表加载失败', type: 'error' })
           break
+        case GOVIEW_CHILD_MESSAGES.preview: {
+          // A separate Admin page in `view` mode keeps this designer mounted and its draft intact.
+          const popup = window.open(buildGoviewPreviewUrl(message.projectId), '_blank', 'noopener')
+          if (!popup) {
+            toast.add({ title: '预览窗口被浏览器拦截，请允许弹窗', type: 'error' })
+          }
+          break
+        }
       }
     }
 
