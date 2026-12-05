@@ -37,6 +37,7 @@ import top.continew.admin.goview.model.req.GoviewCategoryCreateReq;
 import top.continew.admin.goview.model.req.GoviewCategoryUpdateReq;
 import top.continew.admin.goview.model.resp.GoviewCategoryNodeResp;
 import top.continew.admin.goview.service.GoviewCategoryService;
+import top.continew.starter.web.model.R;
 
 import jakarta.validation.Valid;
 import java.util.List;
@@ -78,14 +79,14 @@ public class GoviewCategoryController {
      * 新增分类。
      *
      * @param req 创建参数
-     * @return 分类 ID
+     * @return 统一响应，data 为字符串形式的分类 ID
      */
     @Operation(summary = "新增分类")
     @SaCheckPermission("report:goview:category:create")
     @PostMapping
-    public String create(@Valid @RequestBody GoviewCategoryCreateReq req) {
-        return String.valueOf(goviewCategoryService.create(req, this.tenantId(), UserContextHolder
-            .getUserId()));
+    public R create(@Valid @RequestBody GoviewCategoryCreateReq req) {
+        return R.ok(String.valueOf(goviewCategoryService.create(req, this.tenantId(),
+            UserContextHolder.getUserId())));
     }
 
     /**
