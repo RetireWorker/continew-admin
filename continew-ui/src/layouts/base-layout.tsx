@@ -31,7 +31,7 @@ import { MessageSocket, NoticePopup } from './message-effects'
 import { DocumentTitle, GlobalShortcuts, RouteProgress, UpdateChecker, Watermark } from './page-effects'
 import { PageSurface } from './page-surface'
 import { usePathname } from './route-info'
-import { useBareChrome } from './route-chrome'
+import { useBareChrome, useDarkTheme, useImmersiveChrome } from './route-chrome'
 import { useShellStore } from './shell-store'
 import { AdminSidebar } from './sidebar/admin-sidebar'
 import { MixedSidebar, type MixedColumnEntry } from './sidebar/mixed-sidebar'
@@ -203,9 +203,13 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
   const isMobile = useIsMobile()
   const pathname = usePathname()
   const bare = useBareChrome()
+  const dark = useDarkTheme()
+  const immersiveRoute = useImmersiveChrome()
   const { groups } = useMenuGroups()
   const roots = React.useMemo(() => toMenuRoots(groups), [groups])
   const contentMaximized = useShellStore(state => state.contentMaximized)
+  const immersive = useShellStore(state => state.immersive) && immersiveRoute
+  const chromeless = bare || immersive
   const refreshKey = useShellStore(state => state.refreshKey)
   const preferencesOpen = useShellStore(state => state.preferencesOpen)
   const setPreferencesOpen = useShellStore(state => state.setPreferencesOpen)
@@ -237,9 +241,9 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
   const flags = LAYOUT_FLAGS[layout]
   const splitEmpty = layout === 'mixed-nav' && p.navigationSplit && !selectedRootItems(roots, selectedId)
   const sidebarKind =
-    bare || contentMaximized || !p.sidebarEnable || p.sidebarHidden || splitEmpty ? null : flags.sidebar
-  const headerShown = !bare && !contentMaximized && layout !== 'full-content' && p.headerVisible
-  const tabbarShown = !bare && layout !== 'full-content' && p.tabbarEnable
+    chromeless || contentMaximized || !p.sidebarEnable || p.sidebarHidden || splitEmpty ? null : flags.sidebar
+  const headerShown = !chromeless && !contentMaximized && layout !== 'full-content' && p.headerVisible
+  const tabbarShown = !chromeless && layout !== 'full-content' && p.tabbarEnable
   const headerHidden = useHeaderHidden(
     headerShown && (p.navbarStyle === 'auto' || p.navbarStyle === 'auto-scroll'),
     p.navbarStyle,
@@ -371,8 +375,8 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
         data-transition={p.transitionEnable && p.transitionName !== 'fade-shake' ? p.transitionName : undefined}
         className={cn(
           'relative flex min-h-0 min-w-0 flex-1 flex-col p-(--app-content-padding) has-data-[content-padding=false]:p-0',
-          bare && 'p-0',
-          !bare &&
+          chromeless && 'p-0',
+          !chromeless &&
             p.contentLayout === 'centered' &&
             '[&>[data-slot=page-surface]]:mx-auto [&>[data-slot=page-surface]]:max-w-(--app-content-width)'
         )}
@@ -385,14 +389,14 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
           {children}
         </PageSurface>
       </div>
-      {!bare && p.footerEnable && layout !== 'full-content' && <Footer fixed={p.footerFixed} />}
+      {!chromeless && p.footerEnable && layout !== 'full-content' && <Footer fixed={p.footerFixed} />}
     </>
   )
 
   return (
     <SidebarProvider
       defaultOpen={defaultOpen}
-      className={cn(flags.headerOnTop ? 'flex-col' : 'flex-row', bare && 'h-dvh min-h-0 overflow-hidden')}
+      className={cn(flags.headerOnTop ? 'flex-col' : 'flex-row', chromeless && 'h-dvh min-h-0 overflow-hidden')}
       style={
         {
           '--sidebar-width': 'var(--app-sidebar-width)',
@@ -426,7 +430,7 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
           />
         )}
         <SidebarInset
-          className={cn('min-w-0 overflow-x-clip peer-data-[variant=inset]:border', bare && 'overflow-hidden')}
+          className={cn('min-w-0 overflow-x-clip peer-data-[variant=inset]:border', chromeless && 'overflow-hidden')}
         >
           {content}
         </SidebarInset>
@@ -434,7 +438,7 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
 
       {p.transitionProgress && <RouteProgress />}
       <DocumentTitle />
-      {!bare && <Watermark />}
+      {!chromeless && <Watermark />}
       {!locked && <GlobalShortcuts />}
       <UpdateChecker />
       <MessageSocket />
@@ -442,12 +446,15 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
       <SearchDialog />
       <LockScreenSetupDialog onLock={lock} />
       {locked && <LockScreenOverlay onUnlock={unlock} onForget={clear} />}
-      {!bare && showFixedPreferences && (
+      {!chromeless && showFixedPreferences && (
         <Button
           aria-label="偏好设置"
           size="icon"
           onClick={() => setPreferencesOpen(true)}
-          className="fixed top-1/2 right-0 z-50 -translate-y-1/2 rounded-r-none shadow-lg"
+          className={cn(
+            'fixed top-1/2 right-0 z-50 -translate-y-1/2 rounded-r-none shadow-lg',
+            dark && 'border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
+          )}
         >
           <Settings />
         </Button>

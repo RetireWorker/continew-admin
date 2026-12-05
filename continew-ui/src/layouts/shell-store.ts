@@ -12,11 +12,14 @@ interface ShellState {
   /** Bumped by every refresh; the page surface is keyed on it so the page remounts. */
   refreshKey: number
   contentMaximized: boolean
+  /** Page-controlled chrome-less mode; only routes declaring `immersive` honour it. */
+  immersive: boolean
   preferencesOpen: boolean
   searchOpen: boolean
   lockSetupOpen: boolean
   refresh: () => void
   setContentMaximized: (value: boolean) => void
+  setImmersive: (value: boolean) => void
   setPreferencesOpen: (value: boolean) => void
   setSearchOpen: (value: boolean) => void
   setLockSetupOpen: (value: boolean) => void
@@ -25,6 +28,7 @@ interface ShellState {
 export const useShellStore = create<ShellState>()(set => ({
   refreshKey: 0,
   contentMaximized: false,
+  immersive: false,
   preferencesOpen: false,
   searchOpen: false,
   lockSetupOpen: false,
@@ -35,6 +39,7 @@ export const useShellStore = create<ShellState>()(set => ({
     set(state => ({ refreshKey: state.refreshKey + 1 }))
   },
   setContentMaximized: contentMaximized => set({ contentMaximized }),
+  setImmersive: immersive => set({ immersive }),
   setPreferencesOpen: preferencesOpen => set({ preferencesOpen }),
   setSearchOpen: searchOpen => set({ searchOpen }),
   setLockSetupOpen: lockSetupOpen => set({ lockSetupOpen })
