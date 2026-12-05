@@ -5,3 +5,6 @@
 # Windows 脚本必须 CRLF
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# GoView fork 快照按原字节保存，不参与本仓 LF 重写
+continew-goview/** -text

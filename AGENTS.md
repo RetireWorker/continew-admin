@@ -35,6 +35,7 @@ ContiNew Admin（Continue New Admin）是基于 ContiNew Starter 构建的多租
 | `continew-common` | 公共基类、工具、配置 |
 | `continew-plugin` | open / tenant / schedule 可插拔插件 |
 | `continew-ui/` | 前端（React 19 / Vite 8 / TanStack Router·Query·Table / shadcn/ui / Tailwind 4 / pnpm），目录职责与硬约束见 [continew-ui/AGENTS.md](continew-ui/AGENTS.md) |
+| `continew-goview/` | GoView 大屏设计器 fork 的源码快照（Vue 3 / Vite 4），构建产物部署到同源 `/goview/`；来源与维护约定见 [continew-goview/VENDOR.md](continew-goview/VENDOR.md) |
 
 前端与后端同版本、同 tag 发布。
 
