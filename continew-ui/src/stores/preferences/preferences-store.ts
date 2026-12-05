@@ -9,6 +9,7 @@ import {
 } from '@/lib/preferences/preferences-config'
 import { persistPreference, readStoredPreferences } from '@/lib/preferences/preferences-storage'
 import type { ResolvedThemeMode } from '@/lib/preferences/theme'
+import { resolveThemeMode } from '@/lib/preferences/theme-utils'
 
 export type PreferencesState = {
   values: PreferenceValueMap
@@ -36,7 +37,7 @@ export const createPreferencesStore = () => {
 
   return createStore<PreferencesState>()((set, get) => ({
     values,
-    resolvedThemeMode: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+    resolvedThemeMode: resolveThemeMode(values.theme_mode),
 
     setPreference: (key, value) => {
       if (get().values[key] === value) return

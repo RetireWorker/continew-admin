@@ -1,6 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
+import type { AppRouteStaticData } from '@/layouts/route-chrome'
+import { DESIGN_ROUTE_STATIC_DATA } from '@/lib/preferences/route-theme'
+
 import { ReportFramePage } from '../-components/report-frame-page'
 
 /**
@@ -14,6 +17,8 @@ const searchSchema = z.object({
 /** Menu path `/reports/design`, opened by the list page's 设计 action. */
 export const Route = createFileRoute('/(main)/(app)/reports/design')({
   validateSearch: searchSchema,
+  // The designer is always dark and can expand over the admin frame without remounting its iframe.
+  staticData: DESIGN_ROUTE_STATIC_DATA satisfies AppRouteStaticData,
   component: ReportDesignPage
 })
 
