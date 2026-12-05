@@ -25,6 +25,8 @@ export interface TreeProps<T = Record<string, unknown>> {
   defaultExpandAll?: boolean
   searchKeyword?: string
   showIcons?: boolean
+  /** Constrain labels to the row width and ellipsize them, for narrow side panels. */
+  truncateLabels?: boolean
   emptyText?: React.ReactNode
   className?: string
 }
@@ -71,6 +73,7 @@ export function Tree<T = Record<string, unknown>>({
   defaultExpandAll = false,
   searchKeyword = '',
   showIcons = true,
+  truncateLabels = false,
   emptyText = '暂无匹配数据',
   className
 }: TreeProps<T>) {
@@ -269,7 +272,8 @@ export function Tree<T = Record<string, unknown>>({
     <div
       role="tree"
       className={cn(
-        'flex w-fit min-w-full flex-col gap-0.5 select-none',
+        'flex flex-col gap-0.5 select-none',
+        truncateLabels ? 'w-full min-w-0' : 'w-fit min-w-full',
         '[--tree-indent:0.625rem] sm:[--tree-indent:1.125rem]',
         className
       )}
@@ -300,7 +304,8 @@ export function Tree<T = Record<string, unknown>>({
             aria-disabled={node.disabled || undefined}
             tabIndex={node.id === tabStopKey ? 0 : -1}
             className={cn(
-              'relative flex min-h-8 w-fit min-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-7.5',
+              'relative flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-7.5',
+              truncateLabels ? 'w-full min-w-0' : 'w-fit min-w-full',
               node.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
               !checkable && isSelected
                 ? 'bg-accent font-medium text-accent-foreground'
@@ -391,8 +396,11 @@ export function Tree<T = Record<string, unknown>>({
               </span>
             )}
 
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="shrink-0">
+            <div className={cn('flex items-center gap-1.5 whitespace-nowrap', truncateLabels && 'min-w-0 flex-1')}>
+              <span
+                className={truncateLabels ? 'block min-w-0 flex-1 truncate' : 'shrink-0'}
+                title={truncateLabels ? node.label : undefined}
+              >
                 <HighlightText text={node.label} keyword={trimmedSearch} />
               </span>
               {node.tag}
