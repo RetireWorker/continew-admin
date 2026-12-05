@@ -122,10 +122,6 @@ export function ReportFramePage({ mode, reportId, scope }: ReportFramePageProps)
     return (
       <div data-slot="report-preview" className="relative flex min-h-0 flex-1 flex-col">
         <div className="absolute top-3 left-3 z-20 flex items-center gap-0.5 rounded-full border bg-background/85 p-1 shadow-sm backdrop-blur-md">
-          <Button variant="ghost" size="sm" onClick={handleBack}>
-            <ArrowLeft />
-            返回列表
-          </Button>
           <FullscreenToggle />
           {draftPreview ? (
             <span className="px-1" title="当前展示草稿内容，不会影响已发布快照">
