@@ -200,6 +200,7 @@ export function GoviewCategoryTreePanel({
             expandedKeys={expandedKeys}
             onExpandedKeysChange={setExpandedKeys}
             emptyText="暂无分类"
+            truncateLabels
             className="min-w-0"
           />
         </div>

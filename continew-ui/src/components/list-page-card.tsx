@@ -49,8 +49,8 @@ export function ListPageCard({
           <div ref={fullscreen.spacerRef} style={{ height: fullscreen.reservedHeight }} />
         ) : null}
 
-        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && 'xl:flex-row xl:items-start')}>
-          {sidebar ? <aside className="min-w-0 px-4 xl:w-60 xl:shrink-0 xl:pr-0">{sidebar}</aside> : null}
+        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && 'lg:flex-row lg:items-start')}>
+          {sidebar ? <aside className="min-w-0 px-4 lg:w-60 lg:shrink-0 lg:pr-0">{sidebar}</aside> : null}
 
           <div
             ref={fullscreen.fullscreenRef}
