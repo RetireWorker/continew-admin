@@ -31,6 +31,7 @@ import { MessageSocket, NoticePopup } from './message-effects'
 import { DocumentTitle, GlobalShortcuts, RouteProgress, UpdateChecker, Watermark } from './page-effects'
 import { PageSurface } from './page-surface'
 import { usePathname } from './route-info'
+import { useBareChrome } from './route-chrome'
 import { useShellStore } from './shell-store'
 import { AdminSidebar } from './sidebar/admin-sidebar'
 import { MixedSidebar, type MixedColumnEntry } from './sidebar/mixed-sidebar'
@@ -201,6 +202,7 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
 
   const isMobile = useIsMobile()
   const pathname = usePathname()
+  const bare = useBareChrome()
   const { groups } = useMenuGroups()
   const roots = React.useMemo(() => toMenuRoots(groups), [groups])
   const contentMaximized = useShellStore(state => state.contentMaximized)
@@ -234,9 +236,10 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
     isMobile && p.layout !== 'full-content' && p.layout !== 'sidebar-tree-nav' ? 'sidebar-nav' : p.layout
   const flags = LAYOUT_FLAGS[layout]
   const splitEmpty = layout === 'mixed-nav' && p.navigationSplit && !selectedRootItems(roots, selectedId)
-  const sidebarKind = contentMaximized || !p.sidebarEnable || p.sidebarHidden || splitEmpty ? null : flags.sidebar
-  const headerShown = !contentMaximized && layout !== 'full-content' && p.headerVisible
-  const tabbarShown = layout !== 'full-content' && p.tabbarEnable
+  const sidebarKind =
+    bare || contentMaximized || !p.sidebarEnable || p.sidebarHidden || splitEmpty ? null : flags.sidebar
+  const headerShown = !bare && !contentMaximized && layout !== 'full-content' && p.headerVisible
+  const tabbarShown = !bare && layout !== 'full-content' && p.tabbarEnable
   const headerHidden = useHeaderHidden(
     headerShown && (p.navbarStyle === 'auto' || p.navbarStyle === 'auto-scroll'),
     p.navbarStyle,
@@ -368,7 +371,9 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
         data-transition={p.transitionEnable && p.transitionName !== 'fade-shake' ? p.transitionName : undefined}
         className={cn(
           'relative flex min-h-0 min-w-0 flex-1 flex-col p-(--app-content-padding) has-data-[content-padding=false]:p-0',
-          p.contentLayout === 'centered' &&
+          bare && 'p-0',
+          !bare &&
+            p.contentLayout === 'centered' &&
             '[&>[data-slot=page-surface]]:mx-auto [&>[data-slot=page-surface]]:max-w-(--app-content-width)'
         )}
       >
@@ -380,14 +385,14 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
           {children}
         </PageSurface>
       </div>
-      {p.footerEnable && layout !== 'full-content' && <Footer fixed={p.footerFixed} />}
+      {!bare && p.footerEnable && layout !== 'full-content' && <Footer fixed={p.footerFixed} />}
     </>
   )
 
   return (
     <SidebarProvider
       defaultOpen={defaultOpen}
-      className={flags.headerOnTop ? 'flex-col' : 'flex-row'}
+      className={cn(flags.headerOnTop ? 'flex-col' : 'flex-row', bare && 'h-dvh min-h-0 overflow-hidden')}
       style={
         {
           '--sidebar-width': 'var(--app-sidebar-width)',
@@ -420,12 +425,16 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
             showBrand={!flags.headerOnTop}
           />
         )}
-        <SidebarInset className="min-w-0 overflow-x-clip peer-data-[variant=inset]:border">{content}</SidebarInset>
+        <SidebarInset
+          className={cn('min-w-0 overflow-x-clip peer-data-[variant=inset]:border', bare && 'overflow-hidden')}
+        >
+          {content}
+        </SidebarInset>
       </div>
 
       {p.transitionProgress && <RouteProgress />}
       <DocumentTitle />
-      <Watermark />
+      {!bare && <Watermark />}
       {!locked && <GlobalShortcuts />}
       <UpdateChecker />
       <MessageSocket />
@@ -433,7 +442,7 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
       <SearchDialog />
       <LockScreenSetupDialog onLock={lock} />
       {locked && <LockScreenOverlay onUnlock={unlock} onForget={clear} />}
-      {showFixedPreferences && (
+      {!bare && showFixedPreferences && (
         <Button
           aria-label="偏好设置"
           size="icon"
