@@ -2,7 +2,12 @@ import type { AppPageQuery } from '@/lib/api/app'
 import type { ClientQuery } from '@/lib/api/client'
 import type { DictItemQuery, DictQuery } from '@/lib/api/dict'
 import type { FilePageQuery } from '@/lib/api/file'
-import type { GoviewDatasetPageQuery, GoviewDatasourcePageQuery, GoviewProjectPageQuery } from '@/lib/api/goview'
+import type {
+  GoviewCategoryBizType,
+  GoviewDatasetPageQuery,
+  GoviewDatasourcePageQuery,
+  GoviewProjectPageQuery
+} from '@/lib/api/goview'
 import type { JobQuery } from '@/lib/api/job'
 import type { JobLogQuery } from '@/lib/api/job-log'
 import type { LogPageQuery } from '@/lib/api/log'
@@ -242,5 +247,7 @@ export const goviewKeys = {
   datasourceOptions: () => [...goviewKeys.datasourcesRoot(), 'options'] as const,
   datasetsRoot: () => [...goviewKeys.all, 'dataset'] as const,
   datasetLists: () => [...goviewKeys.datasetsRoot(), 'list'] as const,
-  datasetList: (query?: GoviewDatasetPageQuery) => [...goviewKeys.datasetLists(), query] as const
+  datasetList: (query?: GoviewDatasetPageQuery) => [...goviewKeys.datasetLists(), query] as const,
+  categoriesRoot: () => [...goviewKeys.all, 'category'] as const,
+  categoryTree: (bizType: GoviewCategoryBizType) => [...goviewKeys.categoriesRoot(), 'tree', bizType] as const
 }

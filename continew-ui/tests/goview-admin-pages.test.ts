@@ -1,14 +1,15 @@
-import { createElement } from 'react'
+import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import { GOVIEW_PERMISSIONS } from '@/lib/api/goview'
+import { GOVIEW_PERMISSIONS, type GoviewCategoryBizType, type GoviewCategoryNode } from '@/lib/api/goview'
 import { goviewKeys } from '@/lib/query-keys'
 import { getRouter } from '@/router'
 import { Route as DatasourcesRoute } from '@/routes/(main)/(app)/reports/datasources/route'
 import { Route as DatasetsRoute } from '@/routes/(main)/(app)/reports/datasets/route'
+import { Route as ReportsRoute } from '@/routes/(main)/(app)/reports/list/route'
 
 const permissions = vi.hoisted(() => ({ current: [] as string[] }))
 
@@ -17,10 +18,29 @@ vi.mock('@/stores/auth/auth-provider', () => ({
     selector({ permissions: permissions.current })
 }))
 
-function renderPage(Route: typeof DatasourcesRoute) {
+interface RenderSeed {
+  readonly bizType: GoviewCategoryBizType
+  readonly categories: GoviewCategoryNode[]
+}
+
+function renderPage(Route: { readonly options: { readonly component?: ComponentType } }, seed?: RenderSeed) {
   const client = new QueryClient()
+
+  if (seed) {
+    client.setQueryData(goviewKeys.categoryTree(seed.bizType), seed.categories)
+  }
+
   const Page = Route.options.component!
   return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Page)))
+}
+
+const salesCategory: GoviewCategoryNode = {
+  id: '1849000000000000001',
+  bizType: 'report',
+  parentId: '0',
+  name: '销售分析',
+  sort: 0,
+  children: []
 }
 
 describe('report admin pages', () => {
@@ -33,6 +53,7 @@ describe('report admin pages', () => {
 
     expect(router.routesByPath['/reports/datasources']?.options.component).toBe(DatasourcesRoute.options.component)
     expect(router.routesByPath['/reports/datasets']?.options.component).toBe(DatasetsRoute.options.component)
+    expect(router.routesByPath['/reports/list']?.options.component).toBe(ReportsRoute.options.component)
   })
 
   it('renders the datasource page and hides the create button without the create permission', () => {
@@ -61,6 +82,49 @@ describe('report admin pages', () => {
     permissions.current = [GOVIEW_PERMISSIONS.datasetCreate]
     expect(renderPage(DatasetsRoute)).toContain('新建数据集')
   })
+
+  it('renders the category tree but hides category maintenance without its permissions', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.list]
+    const markup = renderPage(ReportsRoute, {
+      bizType: 'report',
+      categories: [salesCategory]
+    })
+
+    expect(markup).toContain('销售分析')
+    expect(markup).toContain('全部')
+    expect(markup).toContain('未分类')
+    expect(markup).not.toContain('新建分类')
+    expect(markup).not.toContain('分类操作')
+  })
+
+  it('shows category create and node actions only to the matching permission', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.list, GOVIEW_PERMISSIONS.categoryCreate]
+    expect(renderPage(ReportsRoute)).toContain('新建分类')
+
+    permissions.current = [
+      GOVIEW_PERMISSIONS.list,
+      GOVIEW_PERMISSIONS.categoryUpdate,
+      GOVIEW_PERMISSIONS.categoryDelete
+    ]
+    const markup = renderPage(ReportsRoute, {
+      bizType: 'report',
+      categories: [salesCategory]
+    })
+
+    expect(markup).not.toContain('新建分类')
+    expect(markup).toContain('分类操作')
+  })
+
+  it('renders the dataset category tree from the dataset bizType', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.datasetList]
+    const markup = renderPage(DatasetsRoute, {
+      bizType: 'dataset',
+      categories: [{ ...salesCategory, bizType: 'dataset' }]
+    })
+
+    expect(markup).toContain('销售分析')
+    expect(markup).not.toContain('新建分类')
+  })
 })
 
 describe('query keys', () => {
@@ -74,6 +138,7 @@ describe('query keys', () => {
     ])
     expect(goviewKeys.datasetLists()).toEqual(['report', 'goview', 'dataset', 'list'])
     expect(goviewKeys.datasourceOptions()).toEqual(['report', 'goview', 'datasource', 'options'])
+    expect(goviewKeys.categoryTree('report')).toEqual(['report', 'goview', 'category', 'tree', 'report'])
   })
 
   it('keeps the option key outside the paged list entries', () => {

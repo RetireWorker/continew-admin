@@ -1,4 +1,5 @@
 import { http } from '@/lib/http'
+import { normalizeGoviewCategoryTree } from '@/lib/goview-category'
 import type { PageResp } from '@/lib/api/types'
 
 /**
@@ -33,6 +34,8 @@ export interface GoviewLaunchResp {
 /** One row of `GET /goview/admin/projects`. */
 export interface GoviewProjectResp {
   id: string | number
+  /** 分类 ID；`null` 表示未分类。雪花 ID 以字符串传递，避免超出 JS 安全整数范围。 */
+  categoryId: string | null
   projectName: string
   state: GoviewProjectState
   /** `yyyy-MM-dd HH:mm:ss`. */
@@ -59,6 +62,52 @@ export type GoviewProjectPageQuery = {
   keywords?: string
   state?: GoviewProjectState
   sort?: string
+  /** `0` 表示未分类；不传表示全部；正数分类包含其全部子孙分类。 */
+  categoryId?: string
+}
+
+/** 分类所属业务；读取分类树时跟随所在页面的列表权限。 */
+export type GoviewCategoryBizType = 'report' | 'dataset'
+
+/**
+ * 分类树节点。
+ *
+ * 后端已按 `sort`、`id` 升序返回，但 id 与 parentId 仍统一为字符串：雪花 ID 一旦转成
+ * JS `Number` 就会丢精度，后续的移动、过滤都会指向错误节点。
+ */
+export interface GoviewCategoryNode {
+  id: string
+  bizType: GoviewCategoryBizType
+  /** 根分类固定为 `"0"`。 */
+  parentId: string
+  name: string
+  sort: number
+  children: GoviewCategoryNode[]
+}
+
+export interface GoviewCategoryCreateReq {
+  bizType: GoviewCategoryBizType
+  /** 省略时为根分类。 */
+  parentId?: string
+  name: string
+  sort?: number
+}
+
+export interface GoviewCategoryUpdateReq {
+  /** 每次修改都必须传名称。 */
+  name: string
+  /** 省略/null 表示不移动；`"0"` 表示移动到根分类。 */
+  parentId?: string | null
+  /** 省略/null 表示不修改排序。 */
+  sort?: number | null
+}
+
+/** 修改报表基本信息；`categoryId` 为 `"0"` 时清空为未分类，省略/null 不修改。 */
+export interface GoviewProjectUpdateReq {
+  projectName?: string
+  indexImage?: string
+  remarks?: string
+  categoryId?: string | null
 }
 
 export interface GoviewLaunchReq {
@@ -98,6 +147,38 @@ export function deleteGoviewProject(id: string | number) {
   return http.del<void>(`/goview/admin/projects/${encodeURIComponent(String(id))}`)
 }
 
+/** 修改报表基本信息与分类。 */
+export function updateGoviewProject(id: string | number, body: GoviewProjectUpdateReq) {
+  return http.put<void>(`/goview/admin/projects/${encodeURIComponent(String(id))}`, body)
+}
+
+/**
+ * 分类树。
+ *
+ * 返回前统一做一次扁平化重建：保证 id/parentId 是字符串、同级按 `sort` 与 `id` 升序，
+ * 即使后端树里出现乱序或多余字段，页面拿到的结构也一致。
+ */
+export async function listGoviewCategories(bizType: GoviewCategoryBizType, signal?: AbortSignal) {
+  const nodes = await http.get<GoviewCategoryNode[]>('/goview/admin/categories', {
+    query: { bizType },
+    signal
+  })
+  return normalizeGoviewCategoryTree(nodes)
+}
+
+export function createGoviewCategory(body: GoviewCategoryCreateReq) {
+  return http.post<string>('/goview/admin/categories', body)
+}
+
+export function updateGoviewCategory(id: string, body: GoviewCategoryUpdateReq) {
+  return http.put<void>(`/goview/admin/categories/${encodeURIComponent(id)}`, body)
+}
+
+/** 删除分类；存在子分类或仍被报表/数据集引用时由后端拒绝。 */
+export function deleteGoviewCategory(id: string) {
+  return http.del<void>(`/goview/admin/categories/${encodeURIComponent(id)}`)
+}
+
 /** Permission codes of the report screens, from the plan's menu table. */
 export const GOVIEW_PERMISSIONS = {
   list: 'report:goview:list',
@@ -113,7 +194,10 @@ export const GOVIEW_PERMISSIONS = {
   datasetList: 'report:goview:dataset:list',
   datasetCreate: 'report:goview:dataset:create',
   datasetEdit: 'report:goview:dataset:edit',
-  datasetDelete: 'report:goview:dataset:delete'
+  datasetDelete: 'report:goview:dataset:delete',
+  categoryCreate: 'report:goview:category:create',
+  categoryUpdate: 'report:goview:category:update',
+  categoryDelete: 'report:goview:category:delete'
 } as const
 
 /** `DisEnableStatusEnum` as the two GoView admin tables store it: 1 启用, 2 停用. */
@@ -357,6 +441,8 @@ export function extractGoviewSqlPlaceholders(sqlText: string): string[] {
 /** One row of `GET /goview/admin/datasets`. */
 export interface GoviewDatasetResp {
   id: string | number
+  /** 分类 ID；`null` 表示未分类。 */
+  categoryId: string | null
   datasourceId: string | number
   /** Joined display name; the row remains usable when the backend omits it. */
   datasourceName?: string | null
@@ -379,6 +465,8 @@ export type GoviewDatasetPageQuery = {
   keywords?: string
   datasourceId?: string | number
   status?: GoviewStatus
+  /** `0` 表示未分类；不传表示全部；正数分类包含其全部子孙分类。 */
+  categoryId?: string
 }
 
 /** Body of `POST/PUT /goview/admin/datasets`; field names mirror the backend DTO verbatim. */
@@ -392,6 +480,8 @@ export type GoviewDatasetReq = {
   cacheSeconds: number
   status: GoviewStatus
   remarks?: string | null
+  /** 创建时省略/null/`"0"` 为未分类；修改时省略/null 不修改，`"0"` 清空。 */
+  categoryId?: string | null
 }
 
 /** One preview/execution result row; keys are the SELECT column labels. */

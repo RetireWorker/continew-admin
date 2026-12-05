@@ -11,6 +11,7 @@ import { TableSearch } from '@/components/table-search'
 import { TableToolbar } from '@/components/table-toolbar'
 import { toast } from '@/components/ui/toast'
 import { useFullscreenTransition } from '@/hooks/use-fullscreen-transition'
+import { useGoviewCategories } from '@/hooks/use-goview-categories'
 import { useListTable } from '@/hooks/use-list-table'
 import { usePermission } from '@/hooks/use-permission'
 import {
@@ -23,9 +24,12 @@ import {
   unpublishGoviewProject
 } from '@/lib/api/goview'
 import type { PageResp } from '@/lib/api/types'
+import { categoryIdForSelection, GOVIEW_CATEGORY_ALL_KEY } from '@/lib/goview-category'
 
+import { GoviewCategoryTreePanel } from './goview-category-tree-panel'
 import { type ReportAction, createReportColumns } from './report-columns'
 import { ReportDeleteDialog } from './report-delete-dialog'
+import { ReportFormDrawer } from './report-form-drawer'
 
 /**
  * Report list: server-side paging plus the host-side publish/unpublish and delete actions.
@@ -36,6 +40,8 @@ import { ReportDeleteDialog } from './report-delete-dialog'
  */
 export function ReportList() {
   const [keyword, setKeyword] = React.useState('')
+  const [selectedCategory, setSelectedCategory] = React.useState<string>(GOVIEW_CATEGORY_ALL_KEY)
+  const [editingProject, setEditingProject] = React.useState<GoviewProjectResp | null>(null)
   const [deletingProject, setDeletingProject] = React.useState<GoviewProjectResp | null>(null)
   // The row whose state change is in flight. One at a time: a second click while a publish is
   // running would otherwise race the `state` the next click reads from stale row data.
@@ -44,6 +50,7 @@ export function ReportList() {
   const fullscreen = useFullscreenTransition()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const categories = useGoviewCategories('report')
 
   const canDesign = hasPermission(GOVIEW_PERMISSIONS.design)
   const canView = hasPermission(GOVIEW_PERMISSIONS.view)
@@ -83,6 +90,11 @@ export function ReportList() {
         return
       }
 
+      if (action === 'edit') {
+        setEditingProject(project)
+        return
+      }
+
       if (action === 'preview') {
         void navigate({ to: '/reports/view', search: { reportId: String(project.id) } })
         return
@@ -103,14 +115,15 @@ export function ReportList() {
       const params: GoviewProjectPageQuery = {
         page: pagination.pageIndex + 1,
         size: pagination.pageSize,
-        keywords: keyword || undefined
+        keywords: keyword || undefined,
+        categoryId: categoryIdForSelection(selectedCategory)
       }
       return {
         queryKey: goviewKeys.list(params),
         queryFn: (signal: AbortSignal) => listGoviewProjects(params, signal)
       }
     },
-    [keyword]
+    [keyword, selectedCategory]
   )
 
   const buildColumns = React.useCallback(
@@ -121,10 +134,11 @@ export function ReportList() {
         canView,
         canPublish,
         canDelete,
+        categoryName: categories.categoryName,
         isMutating: pendingProject !== null,
         onAction: handleRowAction
       }),
-    [canDelete, canDesign, canPublish, canView, handleRowAction, pendingProject]
+    [canDelete, canDesign, canPublish, canView, categories.categoryName, handleRowAction, pendingProject]
   )
 
   const { query, table, resetPage, resetColumns } = useListTable<GoviewProjectResp, PageResp<GoviewProjectResp>>({
@@ -135,6 +149,11 @@ export function ReportList() {
 
   const handleSearch = (next: string) => {
     setKeyword(next)
+    resetPage()
+  }
+
+  const handleCategorySelect = (next: string) => {
+    setSelectedCategory(next)
     resetPage()
   }
 
@@ -164,6 +183,23 @@ export function ReportList() {
       <ListPageCard
         title="报表列表"
         description="管理 GoView 大屏报表的设计、发布与访问"
+        sidebar={
+          <GoviewCategoryTreePanel
+            bizType="report"
+            categories={categories.categories}
+            isPending={categories.query.isPending}
+            isError={categories.query.isError}
+            selectedKey={selectedCategory}
+            onSelect={handleCategorySelect}
+            onRetry={() => void categories.query.refetch()}
+            onCategoryRemoved={id => {
+              if (selectedCategory === id) {
+                setSelectedCategory(GOVIEW_CATEGORY_ALL_KEY)
+                resetPage()
+              }
+            }}
+          />
+        }
         filters={filters}
         actions={actions}
         fullscreen={fullscreen}
@@ -176,7 +212,7 @@ export function ReportList() {
             isShowingPreviousRows={query.isPlaceholderData}
             onRetry={() => void query.refetch()}
             fillHeight
-            skeletonWidths={['mx-auto w-6', 'w-40', 'w-20', 'w-32', 'mx-auto size-14', 'mx-auto w-16']}
+            skeletonWidths={['mx-auto w-6', 'w-40', 'w-24', 'w-20', 'w-32', 'mx-auto size-14', 'mx-auto w-16']}
           />
         </TableFillArea>
       </ListPageCard>
@@ -185,6 +221,11 @@ export function ReportList() {
         project={deletingProject}
         open={deletingProject !== null}
         onClose={() => setDeletingProject(null)}
+      />
+      <ReportFormDrawer
+        project={editingProject}
+        open={editingProject !== null}
+        onClose={() => setEditingProject(null)}
       />
     </>
   )

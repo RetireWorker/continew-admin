@@ -12,6 +12,8 @@ interface ListPageCardProps {
   /** Omitted by a tab whose page already renders its own title. */
   readonly title?: string
   readonly description?: string
+  /** A filter tree or summary panel left of the table, such as the GoView category tree. */
+  readonly sidebar?: ReactNode
   /** Search and filter controls, on the left of the row above the table. */
   readonly filters?: ReactNode
   /** Toolbar actions, on the right of the same row. */
@@ -24,7 +26,15 @@ interface ListPageCardProps {
  * The card every list screen shares: an optional title row, the filter and toolbar row above the
  * table, and the fullscreen spacer that keeps the page height stable while the table expands.
  */
-export function ListPageCard({ title, description, filters, actions, fullscreen, children }: ListPageCardProps) {
+export function ListPageCard({
+  title,
+  description,
+  sidebar,
+  filters,
+  actions,
+  fullscreen,
+  children
+}: ListPageCardProps) {
   return (
     <Card className="pb-0">
       {title ? (
@@ -39,13 +49,17 @@ export function ListPageCard({ title, description, filters, actions, fullscreen,
           <div ref={fullscreen.spacerRef} style={{ height: fullscreen.reservedHeight }} />
         ) : null}
 
-        <div
-          ref={fullscreen.fullscreenRef}
-          className={cn('flex flex-col gap-4', fullscreen.isFullscreen && 'bg-background')}
-        >
-          <ListFilterRow filters={filters} actions={actions} />
+        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && 'xl:flex-row xl:items-start')}>
+          {sidebar ? <aside className="min-w-0 px-4 xl:w-60 xl:shrink-0 xl:pr-0">{sidebar}</aside> : null}
 
-          {children}
+          <div
+            ref={fullscreen.fullscreenRef}
+            className={cn('flex min-w-0 flex-1 flex-col gap-4', fullscreen.isFullscreen && 'bg-background')}
+          >
+            <ListFilterRow filters={filters} actions={actions} />
+
+            {children}
+          </div>
         </div>
       </CardContent>
     </Card>

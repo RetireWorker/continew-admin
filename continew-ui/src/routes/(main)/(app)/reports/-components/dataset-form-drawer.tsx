@@ -36,6 +36,7 @@ import {
 } from '@/lib/api/goview'
 
 import { DatasetPreviewPanel } from './dataset-preview-panel'
+import { GoviewCategoryTreeSelect } from './goview-category-tree-select'
 
 /** Mirrors `GoviewDatasetReq` on the backend: lowercase letters, digits, dash and underscore. */
 const CODE_PATTERN = /^[a-z][a-z0-9_-]*$/
@@ -66,7 +67,8 @@ const formSchema = z.object({
   maxRows: integerField('行数上限', 1, 10000),
   cacheSeconds: integerField('缓存秒数', 0, 86400),
   status: z.number().int().min(1).max(2),
-  remarks: z.string().trim().max(500, '备注长度不能超过 500 个字符')
+  remarks: z.string().trim().max(500, '备注长度不能超过 500 个字符'),
+  categoryId: z.string()
 })
 
 type FormValues = z.infer<typeof formSchema>
@@ -79,7 +81,8 @@ const EMPTY_FORM: FormValues = {
   maxRows: '2000',
   cacheSeconds: '0',
   status: 1,
-  remarks: ''
+  remarks: '',
+  categoryId: ''
 }
 
 /** One editable parameter row; the stable id keeps focus and order sane across removals. */
@@ -150,7 +153,8 @@ export function toDatasetReq(values: FormValues, rows: readonly ParamRow[]): Gov
     maxRows: Number(values.maxRows),
     cacheSeconds: Number(values.cacheSeconds),
     status: values.status as GoviewDatasetReq['status'],
-    remarks: values.remarks.trim() || null
+    remarks: values.remarks.trim() || null,
+    categoryId: values.categoryId || '0'
   }
 }
 
@@ -257,7 +261,8 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
             maxRows: String(record.maxRows ?? 2000),
             cacheSeconds: String(record.cacheSeconds ?? 0),
             status: record.status ?? 1,
-            remarks: record.remarks ?? ''
+            remarks: record.remarks ?? '',
+            categoryId: record.categoryId ?? ''
           }
         : { ...EMPTY_FORM, datasourceId: options[0]?.value ?? '' },
     apply: values => form.reset(values, { keepDefaultValues: true }),
@@ -467,6 +472,22 @@ export function DatasetFormDrawer({ dataset, open, onClose }: DatasetFormDrawerP
                   }}
                 </form.Field>
               </div>
+
+              <form.Field name="categoryId">
+                {field => (
+                  <Field className="gap-1.5">
+                    <FieldLabel htmlFor="dataset-category">分类</FieldLabel>
+                    <GoviewCategoryTreeSelect
+                      id="dataset-category"
+                      bizType="dataset"
+                      value={field.state.value}
+                      onChange={field.handleChange}
+                      disabled={isSubmitting}
+                    />
+                    <FieldDescription>清空或选择「未分类」后保存，数据集不再归入任何分类</FieldDescription>
+                  </Field>
+                )}
+              </form.Field>
             </section>
 
             <section className="flex flex-col gap-4 border-t pt-4">

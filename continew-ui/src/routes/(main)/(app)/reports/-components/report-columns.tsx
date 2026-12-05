@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Pen, Rocket, Trash2, Undo2 } from 'lucide-react'
+import { Eye, Pen, Rocket, Settings2, Trash2, Undo2 } from 'lucide-react'
 
 import { RowActionsMenu } from '@/components/row-actions-menu'
 import { StatusBadge } from '@/components/status-cell'
@@ -11,7 +11,7 @@ import { EMPTY_PLACEHOLDER } from '@/lib/constants'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 
 /** The row actions the table raises; the screen decides which of them the user may trigger. */
-export type ReportAction = 'design' | 'preview' | 'publish' | 'unpublish' | 'delete'
+export type ReportAction = 'design' | 'edit' | 'preview' | 'publish' | 'unpublish' | 'delete'
 
 interface ReportColumnOptions {
   /** Index of the first row on the current page, so 序号 stays continuous across pages. */
@@ -20,6 +20,8 @@ interface ReportColumnOptions {
   readonly canView: boolean
   readonly canPublish: boolean
   readonly canDelete: boolean
+  /** Resolves the row's category id to a display name from the shared category tree. */
+  readonly categoryName: (categoryId: string | null | undefined) => string
   /** One in-flight state change at a time, so a double click cannot send two publishes. */
   readonly isMutating: boolean
   readonly onAction: (action: ReportAction, project: GoviewProjectResp) => void
@@ -58,11 +60,13 @@ function ThumbnailCell({ project }: { project: GoviewProjectResp }) {
   )
 }
 
-type RowActionsProps = Omit<ReportColumnOptions, 'rowOffset'> & { readonly project: GoviewProjectResp }
+type RowActionsProps = Omit<ReportColumnOptions, 'rowOffset' | 'categoryName'> & {
+  readonly project: GoviewProjectResp
+}
 
 function RowActions({ project, canDesign, canView, canPublish, canDelete, isMutating, onAction }: RowActionsProps) {
   const published = isPublished(project)
-  const hasGroup = canView || (canPublish && published)
+  const hasGroup = canDesign || canView || (canPublish && published)
   const hasSecondary = canDelete
 
   return (
@@ -84,6 +88,12 @@ function RowActions({ project, canDesign, canView, canPublish, canDelete, isMuta
         }
       >
         <DropdownMenuGroup>
+          {canDesign ? (
+            <DropdownMenuItem onClick={() => onAction('edit', project)}>
+              <Settings2 />
+              编辑信息
+            </DropdownMenuItem>
+          ) : null}
           {canView ? (
             <DropdownMenuItem
               // Preview reads the published snapshot, so an unpublished project has nothing to show.
@@ -130,6 +140,11 @@ export function createReportColumns({ rowOffset, onAction, ...permissions }: Rep
       accessorKey: 'projectName',
       header: '项目名称',
       cell: ({ row }) => <TextCell value={row.original.projectName} maxWidth="max-w-64" />
+    },
+    {
+      id: 'categoryId',
+      header: '分类',
+      cell: ({ row }) => <TextCell value={permissions.categoryName(row.original.categoryId)} maxWidth="max-w-32" />
     },
     {
       id: 'state',

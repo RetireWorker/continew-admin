@@ -25,6 +25,8 @@ interface DatasetColumnOptions {
   readonly rowOffset: number
   /** Resolves a datasource id to its name, from the screen's option query. */
   readonly datasourceName: (id: string | number) => string | null
+  /** Resolves the row's category id to a display name from the shared category tree. */
+  readonly categoryName: (categoryId: string | null | undefined) => string
   readonly canUpdate: boolean
   readonly canDelete: boolean
   readonly onAction: (action: DatasetAction, dataset: GoviewDatasetResp) => void
@@ -63,7 +65,7 @@ function ParamsCell({ dataset }: { dataset: GoviewDatasetResp }) {
   )
 }
 
-type RowActionsProps = Omit<DatasetColumnOptions, 'rowOffset' | 'datasourceName'> & {
+type RowActionsProps = Omit<DatasetColumnOptions, 'rowOffset' | 'datasourceName' | 'categoryName'> & {
   readonly dataset: GoviewDatasetResp
 }
 
@@ -125,6 +127,11 @@ export function createDatasetColumns({ rowOffset, onAction, ...options }: Datase
       id: 'datasourceId',
       header: '数据源',
       cell: ({ row }) => <DatasourceCell dataset={row.original} datasourceName={options.datasourceName} />
+    },
+    {
+      id: 'categoryId',
+      header: '分类',
+      cell: ({ row }) => <TextCell value={options.categoryName(row.original.categoryId)} maxWidth="max-w-32" />
     },
     {
       id: 'params',

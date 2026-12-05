@@ -23,7 +23,8 @@ describe('dataset params wire contract', () => {
     maxRows: '2000',
     cacheSeconds: '0',
     status: 1 as const,
-    remarks: ' '
+    remarks: ' ',
+    categoryId: ''
   }
 
   it('submits params as an array of name/type/required/defaultValue and no params_json', () => {
@@ -44,8 +45,17 @@ describe('dataset params wire contract', () => {
       maxRows: 2000,
       cacheSeconds: 0,
       status: 1,
-      remarks: null
+      remarks: null,
+      categoryId: '0'
     })
+  })
+
+  it('keeps a snowflake category id as a string in the dataset body', () => {
+    const bigCategoryId = '1849000000000000001'
+    const body = toDatasetReq({ ...formValues, categoryId: bigCategoryId }, [])
+
+    expect(body.categoryId).toBe(bigCategoryId)
+    expect(typeof body.categoryId).toBe('string')
   })
 
   it('reads the params array the backend returns, tolerating unusable entries', () => {

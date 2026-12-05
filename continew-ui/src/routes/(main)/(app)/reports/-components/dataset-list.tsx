@@ -12,6 +12,7 @@ import { TableSearch } from '@/components/table-search'
 import { TableToolbar } from '@/components/table-toolbar'
 import { Button } from '@/components/ui/button'
 import { useFullscreenTransition } from '@/hooks/use-fullscreen-transition'
+import { useGoviewCategories } from '@/hooks/use-goview-categories'
 import { useListTable } from '@/hooks/use-list-table'
 import { usePermission } from '@/hooks/use-permission'
 import {
@@ -24,10 +25,12 @@ import {
   type GoviewStatus
 } from '@/lib/api/goview'
 import type { PageResp } from '@/lib/api/types'
+import { categoryIdForSelection, GOVIEW_CATEGORY_ALL_KEY } from '@/lib/goview-category'
 
 import { createDatasetColumns, DATASET_COLUMN_LABELS, type DatasetAction } from './dataset-columns'
 import { DatasetDeleteDialog } from './dataset-delete-dialog'
 import { DatasetFormDrawer } from './dataset-form-drawer'
+import { GoviewCategoryTreePanel } from './goview-category-tree-panel'
 
 const STATUS_ITEMS = [
   { value: 'all', label: '全部状态' },
@@ -46,10 +49,12 @@ export function DatasetList() {
   const [keyword, setKeyword] = React.useState('')
   const [datasourceId, setDatasourceId] = React.useState<string | undefined>(undefined)
   const [status, setStatus] = React.useState<GoviewStatus | undefined>(undefined)
+  const [selectedCategory, setSelectedCategory] = React.useState<string>(GOVIEW_CATEGORY_ALL_KEY)
   const [formTarget, setFormTarget] = React.useState<{ dataset: GoviewDatasetResp | null } | null>(null)
   const [deletingDataset, setDeletingDataset] = React.useState<GoviewDatasetResp | null>(null)
   const { hasPermission } = usePermission()
   const fullscreen = useFullscreenTransition()
+  const categories = useGoviewCategories('dataset')
 
   const canCreate = hasPermission(GOVIEW_PERMISSIONS.datasetCreate)
   const canUpdate = hasPermission(GOVIEW_PERMISSIONS.datasetEdit)
@@ -94,14 +99,15 @@ export function DatasetList() {
         size: pagination.pageSize,
         keywords: keyword || undefined,
         datasourceId,
-        status
+        status,
+        categoryId: categoryIdForSelection(selectedCategory)
       }
       return {
         queryKey: goviewKeys.datasetList(params),
         queryFn: (signal: AbortSignal) => listGoviewDatasets(params, signal)
       }
     },
-    [keyword, datasourceId, status]
+    [keyword, datasourceId, status, selectedCategory]
   )
 
   const buildColumns = React.useCallback(
@@ -109,11 +115,12 @@ export function DatasetList() {
       createDatasetColumns({
         rowOffset,
         datasourceName,
+        categoryName: categories.categoryName,
         canUpdate,
         canDelete,
         onAction: handleRowAction
       }),
-    [datasourceName, canUpdate, canDelete, handleRowAction]
+    [datasourceName, categories.categoryName, canUpdate, canDelete, handleRowAction]
   )
 
   const { query, table, resetPage, resetColumns } = useListTable<GoviewDatasetResp, PageResp<GoviewDatasetResp>>({
@@ -134,6 +141,11 @@ export function DatasetList() {
 
   const handleStatusChange = (value: string | null) => {
     setStatus(!value || value === 'all' ? undefined : (Number(value) as GoviewStatus))
+    resetPage()
+  }
+
+  const handleCategorySelect = (next: string) => {
+    setSelectedCategory(next)
     resetPage()
   }
 
@@ -188,6 +200,23 @@ export function DatasetList() {
       <ListPageCard
         title="数据集管理"
         description="维护大屏可用的受控查询：一条只读 SELECT 加命名参数"
+        sidebar={
+          <GoviewCategoryTreePanel
+            bizType="dataset"
+            categories={categories.categories}
+            isPending={categories.query.isPending}
+            isError={categories.query.isError}
+            selectedKey={selectedCategory}
+            onSelect={handleCategorySelect}
+            onRetry={() => void categories.query.refetch()}
+            onCategoryRemoved={id => {
+              if (selectedCategory === id) {
+                setSelectedCategory(GOVIEW_CATEGORY_ALL_KEY)
+                resetPage()
+              }
+            }}
+          />
+        }
         filters={filters}
         actions={actions}
         fullscreen={fullscreen}
@@ -201,7 +230,7 @@ export function DatasetList() {
             onRetry={() => void query.refetch()}
             fillHeight
             emptyTitle="暂无数据集"
-            skeletonWidths={['mx-auto w-6', 'w-32', 'w-28', 'w-28', 'w-24', 'w-16', 'mx-auto w-16', 'w-32']}
+            skeletonWidths={['mx-auto w-6', 'w-32', 'w-28', 'w-28', 'w-24', 'w-24', 'w-16', 'mx-auto w-16', 'w-32']}
           />
         </TableFillArea>
       </ListPageCard>

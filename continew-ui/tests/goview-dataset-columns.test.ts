@@ -9,6 +9,7 @@ import { createDatasetColumns } from '@/routes/(main)/(app)/reports/-components/
 
 const dataset: GoviewDatasetResp = {
   id: 11,
+  categoryId: '1849000000000000001',
   datasourceId: 7,
   code: 'sales_by_region',
   name: '区域销售额',
@@ -34,6 +35,7 @@ function renderRow(
       columns: createDatasetColumns({
         rowOffset: 0,
         datasourceName,
+        categoryName: () => '销售分析',
         canUpdate: permissions.canUpdate ?? true,
         canDelete: permissions.canDelete ?? true,
         onAction: vi.fn()
@@ -58,6 +60,7 @@ describe('dataset columns', () => {
       'name',
       'code',
       'datasourceId',
+      'categoryId',
       'params',
       'maxRows',
       'status',
@@ -70,6 +73,10 @@ describe('dataset columns', () => {
     expect(renderRow({ datasourceName: '业务库' }, {}, () => '列表名')).toContain('业务库')
     expect(renderRow({ datasourceName: null }, {}, () => '列表名')).toContain('列表名')
     expect(renderRow({ datasourceName: null }, {}, () => null)).toContain('#7')
+  })
+
+  it('renders the category name resolved from the shared category tree', () => {
+    expect(renderRow()).toContain('销售分析')
   })
 
   it('summarizes declared parameters and flags the required ones', () => {
