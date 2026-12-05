@@ -37,9 +37,11 @@ import top.continew.admin.goview.auth.GoviewTokenService;
 import top.continew.admin.goview.exception.GoviewException;
 import top.continew.admin.goview.model.query.GoviewProjectQuery;
 import top.continew.admin.goview.model.req.GoviewLaunchReq;
+import top.continew.admin.goview.model.req.GoviewProjectCreateReq;
 import top.continew.admin.goview.model.req.GoviewProjectEditReq;
 import top.continew.admin.goview.model.req.GoviewProjectUpdateReq;
 import top.continew.admin.goview.model.resp.GoviewLaunchResp;
+import top.continew.admin.goview.model.resp.GoviewProjectCreateResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.service.GoviewProjectService;
 import top.continew.starter.core.exception.BusinessException;
@@ -116,6 +118,21 @@ public class GoviewAdminController {
         GoviewPrincipal principal = this.adminPrincipal();
         return PageResp.build(this.toBusiness(() -> goviewProjectService.page(query.getPage(),
             query.getSize(), query.getKeywords(), query.getCategoryId(), principal)));
+    }
+
+    /**
+     * 新建项目。
+     *
+     * @param req 创建参数
+     * @return 新建项目 ID
+     */
+    @Operation(summary = "新建项目", description = "宿主侧新建报表，创建后进入设计器")
+    @SaCheckPermission("report:goview:create")
+    @PostMapping("/projects")
+    public GoviewProjectCreateResp create(@Valid @RequestBody GoviewProjectCreateReq req) {
+        GoviewPrincipal principal = this.adminPrincipal();
+        return this.toBusiness(() -> new GoviewProjectCreateResp(goviewProjectService.create(req,
+            principal)));
     }
 
     /**

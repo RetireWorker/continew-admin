@@ -4,11 +4,14 @@ import type { PaginationState } from '@tanstack/react-table'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 
+import { Plus } from 'lucide-react'
+
 import { DataTable } from '@/components/data-table'
 import { ListPageCard } from '@/components/list-page-card'
 import { TableFillArea } from '@/components/table-fill-area'
 import { TableSearch } from '@/components/table-search'
 import { TableToolbar } from '@/components/table-toolbar'
+import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { useFullscreenTransition } from '@/hooks/use-fullscreen-transition'
 import { useGoviewCategories } from '@/hooks/use-goview-categories'
@@ -29,6 +32,7 @@ import { categoryIdForSelection, GOVIEW_CATEGORY_ALL_KEY } from '@/lib/goview-ca
 
 import { GoviewCategoryTreePanel } from './goview-category-tree-panel'
 import { type ReportAction, createReportColumns } from './report-columns'
+import { ReportCreateDialog } from './report-create-dialog'
 import { ReportDeleteDialog } from './report-delete-dialog'
 import { ReportFormDrawer } from './report-form-drawer'
 
@@ -48,6 +52,7 @@ export function openReportPreview(projectId: GoviewProjectResp['id']) {
 export function ReportList() {
   const [keyword, setKeyword] = React.useState('')
   const [selectedCategory, setSelectedCategory] = React.useState<string>(GOVIEW_CATEGORY_ALL_KEY)
+  const [createOpen, setCreateOpen] = React.useState(false)
   const [editingProject, setEditingProject] = React.useState<GoviewProjectResp | null>(null)
   const [deletingProject, setDeletingProject] = React.useState<GoviewProjectResp | null>(null)
   // The row whose state change is in flight. One at a time: a second click while a publish is
@@ -59,6 +64,7 @@ export function ReportList() {
   const queryClient = useQueryClient()
   const categories = useGoviewCategories('report')
 
+  const canCreate = hasPermission(GOVIEW_PERMISSIONS.create)
   const canDesign = hasPermission(GOVIEW_PERMISSIONS.design)
   const canView = hasPermission(GOVIEW_PERMISSIONS.view)
   const canPublish = hasPermission(GOVIEW_PERMISSIONS.publish)
@@ -186,6 +192,14 @@ export function ReportList() {
       onRefresh={() => void query.refetch()}
       onToggleFullscreen={fullscreen.toggleFullscreen}
       onResetColumns={resetColumns}
+      actions={
+        canCreate ? (
+          <Button className="w-full sm:w-auto" onClick={() => setCreateOpen(true)}>
+            <Plus />
+            新建报表
+          </Button>
+        ) : null
+      }
     />
   )
 
@@ -233,6 +247,7 @@ export function ReportList() {
         open={deletingProject !== null}
         onClose={() => setDeletingProject(null)}
       />
+      <ReportCreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
       <ReportFormDrawer
         project={editingProject}
         open={editingProject !== null}

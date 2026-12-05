@@ -8,6 +8,7 @@ import { GOVIEW_PERMISSIONS, type GoviewCategoryBizType, type GoviewCategoryNode
 import { goviewKeys } from '@/lib/query-keys'
 import { getRouter } from '@/router'
 import { GoviewCategoryTreePanel } from '@/routes/(main)/(app)/reports/-components/goview-category-tree-panel'
+import { toGoviewProjectCreateReq } from '@/routes/(main)/(app)/reports/-components/report-create-dialog'
 import { Route as DatasourcesRoute } from '@/routes/(main)/(app)/reports/datasources/route'
 import { Route as DatasetsRoute } from '@/routes/(main)/(app)/reports/datasets/route'
 import { Route as ReportsRoute } from '@/routes/(main)/(app)/reports/list/route'
@@ -98,6 +99,18 @@ describe('report admin pages', () => {
     expect(markup).not.toContain('分类操作')
   })
 
+  it('hides the report create entry without the create permission', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.list]
+
+    expect(renderPage(ReportsRoute)).not.toContain('新建报表')
+  })
+
+  it('offers the report create entry once the create permission is granted', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.list, GOVIEW_PERMISSIONS.create]
+
+    expect(renderPage(ReportsRoute)).toContain('新建报表')
+  })
+
   it('renders a residual 0 selection without an 未分类 node', () => {
     permissions.current = [GOVIEW_PERMISSIONS.list]
     const markup = renderToStaticMarkup(
@@ -150,6 +163,22 @@ describe('report admin pages', () => {
     expect(markup).toContain('全部')
     expect(markup).not.toContain('未分类')
     expect(markup).not.toContain('新建分类')
+  })
+})
+
+describe('report create request', () => {
+  it('trims the name and writes an empty category as 0', () => {
+    expect(toGoviewProjectCreateReq({ projectName: ' 销售大屏 ', categoryId: '' })).toEqual({
+      projectName: '销售大屏',
+      categoryId: '0'
+    })
+  })
+
+  it('keeps a selected category id as a string', () => {
+    expect(toGoviewProjectCreateReq({ projectName: '销售大屏', categoryId: '1849000000000000001' })).toEqual({
+      projectName: '销售大屏',
+      categoryId: '1849000000000000001'
+    })
   })
 })
 

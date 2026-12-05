@@ -21,6 +21,7 @@ import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import java.io.Serial;
 import java.io.Serializable;
 
@@ -41,6 +42,7 @@ public class GoviewProjectCreateReq implements Serializable {
      * 项目名称
      */
     @Schema(description = "项目名称", example = "销售大屏")
+    @NotBlank(message = "项目名称不能为空")
     @Length(max = 100, message = "项目名称长度不能超过 {max} 个字符")
     private String projectName;
 
