@@ -37,6 +37,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Goview 短时令牌签发与校验测试。
@@ -115,6 +123,38 @@ class GoviewTokenServiceTest {
             new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DESIGN, null);
 
         assertNotEquals(service.issue(principal), service.issue(principal));
+    }
+
+    @Test
+    void shouldIssueAndVerifyTokensConcurrently() throws Exception {
+        GoviewTokenService concurrentService =
+            new GoviewTokenService(SECRET, Duration.ofMinutes(15), Clock.fixed(NOW,
+                ZoneOffset.UTC));
+        int threadCount = 8;
+        int tokensPerThread = 50;
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> tasks = new ArrayList<>(threadCount);
+        try {
+            for (int i = 0; i < threadCount; i++) {
+                tasks.add(executor.submit(() -> {
+                    start.await();
+                    for (int j = 0; j < tokensPerThread; j++) {
+                        GoviewPrincipal principal =
+                            new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DRAFT, 7L);
+                        String token = concurrentService.issue(principal);
+                        assertEquals(principal, concurrentService.verify(token));
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> task : tasks) {
+                task.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test

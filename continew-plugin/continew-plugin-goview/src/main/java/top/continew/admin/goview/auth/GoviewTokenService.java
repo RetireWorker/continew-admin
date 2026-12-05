@@ -61,7 +61,7 @@ public class GoviewTokenService {
     private static final long ISSUED_AT_SKEW_SECONDS = 5;
     private static final String ALGORITHM_HS256 = "HS256";
 
-    private final JWTSigner signer;
+    private final byte[] signingKey;
     private final Duration ttl;
     private final Clock clock;
 
@@ -89,7 +89,7 @@ public class GoviewTokenService {
         if (ttl == null || ttl.isZero() || ttl.isNegative()) {
             throw new IllegalStateException("goview.token-ttl 必须大于 0");
         }
-        this.signer = JWTSignerUtil.hs256(deriveKey(signingSecret));
+        this.signingKey = deriveKey(signingSecret);
         this.ttl = ttl;
         this.clock = clock;
     }
@@ -136,7 +136,7 @@ public class GoviewTokenService {
         if (principal.projectId() != null) {
             jwt.setPayload(CLAIM_PROJECT_ID, principal.projectId());
         }
-        return jwt.setSigner(signer).sign();
+        return jwt.setSigner(this.newSigner()).sign();
     }
 
     /**
@@ -183,7 +183,7 @@ public class GoviewTokenService {
     private JWT parseAndVerifySignature(String token) {
         JWT jwt;
         try {
-            jwt = JWT.of(token).setSigner(signer);
+            jwt = JWT.of(token).setSigner(this.newSigner());
             boolean verified = ALGORITHM_HS256.equals(jwt.getAlgorithm()) && jwt.verify();
             if (!verified) {
                 throw invalid();
@@ -194,6 +194,11 @@ public class GoviewTokenService {
             throw invalid();
         }
         return jwt;
+    }
+
+    // Hutool 的 HMAC 签名器持有可变的 Mac 实例，并发复用会串扰签名状态
+    private JWTSigner newSigner() {
+        return JWTSignerUtil.hs256(signingKey);
     }
 
     private static GoviewAuthException invalid() {
