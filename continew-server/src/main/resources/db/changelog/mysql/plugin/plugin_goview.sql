@@ -1,6 +1,7 @@
 -- liquibase formatted sql
 
 -- changeset wyf:1
+-- validCheckSum: 9:516f1f707920612cd21b1798c94787de
 -- comment 初始化 GoView 大屏适配插件数据表及菜单
 CREATE TABLE IF NOT EXISTS `goview_project` (
     `id`                bigint       NOT NULL                     COMMENT 'ID',
@@ -32,8 +33,8 @@ VALUES
 (9011, '新建', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:create', 1, 1, 1, NOW()),
 (9012, '发布', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:publish', 2, 1, 1, NOW()),
 (9013, '删除', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:delete', 3, 1, 1, NOW()),
-(9020, '报表设计', 9000, 2, '/reports/design', 'ReportDesign', 'reports/design/index', NULL, 'palette', b'0', b'0', b'0', 'report:goview:design', 2, 1, 1, NOW()),
-(9030, '报表查看', 9000, 2, '/reports/view', 'ReportView', 'reports/view/index', NULL, 'eye', b'0', b'0', b'0', 'report:goview:view', 3, 1, 1, NOW());
+(9020, '报表设计', 9000, 2, '/reports/design', 'ReportDesign', 'reports/design/index', NULL, 'palette', b'0', b'0', b'1', 'report:goview:design', 2, 1, 1, NOW()),
+(9030, '报表查看', 9000, 2, '/reports/view', 'ReportView', 'reports/view/index', NULL, 'eye', b'0', b'0', b'1', 'report:goview:view', 3, 1, 1, NOW());
 
 -- changeset wyf:2
 -- comment 为存量租户套餐授权报表中心菜单
@@ -125,3 +126,7 @@ WHERE p.`deleted` = 0
       SELECT 1 FROM `tenant_package_menu` pm
       WHERE pm.`package_id` = p.`id` AND pm.`menu_id` = m.`menu_id`
   );
+
+-- changeset wyf:4
+-- comment 隐藏报表设计与报表查看菜单，仅保留列表页行内入口
+UPDATE `sys_menu` SET `is_hidden` = b'1' WHERE `id` IN (9020, 9030);
