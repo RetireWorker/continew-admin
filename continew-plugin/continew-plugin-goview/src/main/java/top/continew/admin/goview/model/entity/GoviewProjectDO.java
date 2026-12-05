@@ -37,6 +37,11 @@ public class GoviewProjectDO extends TenantBaseDO {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 分类 ID（空：未分类）
+     */
+    private Long categoryId;
+
+    /**
      * 项目名称
      */
     private String projectName;

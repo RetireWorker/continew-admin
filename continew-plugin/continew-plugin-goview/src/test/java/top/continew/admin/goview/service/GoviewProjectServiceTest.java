@@ -65,6 +65,7 @@ class GoviewProjectServiceTest {
 
     private GoviewProjectMapper baseMapper;
     private FileService fileService;
+    private GoviewCategoryService categoryService;
 
     private GoviewProjectServiceImpl service;
     private GoviewProjectDO project;
@@ -73,7 +74,9 @@ class GoviewProjectServiceTest {
     void setUp() {
         baseMapper = mock(GoviewProjectMapper.class);
         fileService = mock(FileService.class);
-        service = new GoviewProjectServiceImpl(baseMapper, fileService, new GoviewProperties());
+        categoryService = mock(GoviewCategoryService.class);
+        service = new GoviewProjectServiceImpl(baseMapper, fileService, new GoviewProperties(),
+            categoryService);
         project = new GoviewProjectDO();
         project.setId(PROJECT_ID);
         project.setTenantId(TENANT_ID);
@@ -215,13 +218,14 @@ class GoviewProjectServiceTest {
     void pageIsScopedToTokenTenantAndKeepsCount() {
         Page<GoviewProjectDO> result = new Page<>(2, 12, 37);
         result.setRecords(List.of(project));
-        when(baseMapper.selectProjectPage(any(), eq(TENANT_ID), isNull())).thenReturn(result);
+        when(baseMapper.selectProjectPage(any(), eq(TENANT_ID), isNull(), isNull()))
+            .thenReturn(result);
 
-        Page<GoviewProjectItemResp> page = service.page(0, 1000, null, principal(TENANT_ID,
-            GoviewScope.VIEW));
+        Page<GoviewProjectItemResp> page = service.page(0, 1000, null, null,
+            principal(TENANT_ID, GoviewScope.VIEW));
 
         ArgumentCaptor<IPage<GoviewProjectDO>> captor = ArgumentCaptor.captor();
-        verify(baseMapper).selectProjectPage(captor.capture(), eq(TENANT_ID), isNull());
+        verify(baseMapper).selectProjectPage(captor.capture(), eq(TENANT_ID), isNull(), isNull());
         assertEquals(1, captor.getValue().getCurrent());
         assertEquals(200, captor.getValue().getSize());
         assertEquals(37, page.getTotal());

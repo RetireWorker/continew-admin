@@ -46,6 +46,12 @@ public class GoviewDatasetResp implements Serializable {
     private Long id;
 
     /**
+     * 分类 ID（空：未分类）
+     */
+    @Schema(description = "分类 ID（空：未分类）")
+    private String categoryId;
+
+    /**
      * 数据源 ID
      */
     @Schema(description = "数据源 ID")

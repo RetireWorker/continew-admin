@@ -62,4 +62,11 @@ public class GoviewDatasetQuery implements Serializable {
      */
     @Schema(description = "数据源 ID")
     private Long datasourceId;
+
+    /**
+     * 分类 ID（0：未分类；为空：不过滤）
+     */
+    @Schema(description = "分类 ID（0：未分类；为空：不过滤）")
+    @Min(value = 0, message = "分类 ID 不能小于 {value}")
+    private Long categoryId;
 }

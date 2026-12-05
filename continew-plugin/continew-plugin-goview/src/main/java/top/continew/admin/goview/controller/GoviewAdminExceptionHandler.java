@@ -38,7 +38,7 @@ import top.continew.starter.web.model.R;
  */
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = {GoviewDataSourceController.class,
-    GoviewDatasetController.class})
+    GoviewDatasetController.class, GoviewCategoryController.class})
 public class GoviewAdminExceptionHandler {
 
     /**

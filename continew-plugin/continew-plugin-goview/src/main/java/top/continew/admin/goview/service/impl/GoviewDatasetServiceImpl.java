@@ -28,6 +28,7 @@ import top.continew.admin.common.constant.GlobalConstants;
 import top.continew.admin.common.enums.DisEnableStatusEnum;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
+import top.continew.admin.goview.enums.GoviewCategoryBizTypeEnum;
 import top.continew.admin.goview.exception.GoviewDataSourceConfigException;
 import top.continew.admin.goview.exception.GoviewException;
 import top.continew.admin.goview.mapper.GoviewDataSourceMapper;
@@ -41,6 +42,7 @@ import top.continew.admin.goview.model.req.GoviewDatasetUpdateReq;
 import top.continew.admin.goview.model.resp.GoviewDatasetOptionResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetPreviewResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetResp;
+import top.continew.admin.goview.service.GoviewCategoryService;
 import top.continew.admin.goview.service.GoviewDatasetService;
 import top.continew.admin.goview.support.GoviewDatasetExecutor;
 import top.continew.admin.goview.support.GoviewDatasetParamUtils;
@@ -69,6 +71,7 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
     private final GoviewDatasetMapper baseMapper;
     private final GoviewDataSourceMapper dataSourceMapper;
     private final GoviewDatasetExecutor executor;
+    private final GoviewCategoryService goviewCategoryService;
 
     @Override
     public Page<GoviewDatasetResp> page(GoviewDatasetQuery query, Long tenantId) {
@@ -77,7 +80,7 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
             MAX_PAGE_SIZE);
         String keywords = StrUtil.trim(query.getKeywords());
         IPage<GoviewDatasetDO> result = baseMapper.selectDatasetPage(new Page<>(current, size),
-            tenantId, keywords, query.getDatasourceId());
+            tenantId, keywords, query.getDatasourceId(), query.getCategoryId());
         Page<GoviewDatasetResp> resp =
             new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
         resp.setRecords(result.getRecords().stream().map(this::toResp).toList());
@@ -97,6 +100,8 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
         GoviewDatasetDO dataset = new GoviewDatasetDO();
         dataset.setTenantId(tenantId);
         this.fill(dataset, req);
+        dataset.setCategoryId(goviewCategoryService.resolveCategoryId(req.getCategoryId(),
+            GoviewCategoryBizTypeEnum.DATASET, tenantId));
         dataset.setParamsJson(params.isEmpty() ? null : JSONUtil.toJsonStr(params));
         dataset.setCreateUser(userId);
         dataset.setCreateTime(LocalDateTime.now(GlobalConstants.DEFAULT_ZONE_ID));
@@ -122,10 +127,18 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
         this.fill(update, req);
         update.setParamsJson(params.isEmpty() ? EMPTY_PARAMS_JSON : JSONUtil.toJsonStr(params));
         update.setUpdateUser(userId);
-        update.setUpdateTime(LocalDateTime.now(GlobalConstants.DEFAULT_ZONE_ID));
+        LocalDateTime now = LocalDateTime.now(GlobalConstants.DEFAULT_ZONE_ID);
+        update.setUpdateTime(now);
+        Long categoryId = req.getCategoryId() == null || req.getCategoryId() == 0
+            ? null
+            : goviewCategoryService.resolveCategoryId(req.getCategoryId(),
+                GoviewCategoryBizTypeEnum.DATASET, tenantId);
         int updated = baseMapper.updateById(update);
         if (updated == 0) {
             throw GoviewException.of(404, "数据集不存在");
+        }
+        if (req.getCategoryId() != null) {
+            baseMapper.updateCategory(req.getId(), tenantId, categoryId, userId, now);
         }
     }
 
@@ -246,6 +259,9 @@ public class GoviewDatasetServiceImpl implements GoviewDatasetService {
     private GoviewDatasetResp toResp(GoviewDatasetDO dataset) {
         GoviewDatasetResp resp = new GoviewDatasetResp();
         resp.setId(dataset.getId());
+        resp.setCategoryId(dataset.getCategoryId() == null
+            ? null
+            : String.valueOf(dataset.getCategoryId()));
         resp.setDatasourceId(dataset.getDatasourceId());
         resp.setCode(dataset.getCode());
         resp.setName(dataset.getName());

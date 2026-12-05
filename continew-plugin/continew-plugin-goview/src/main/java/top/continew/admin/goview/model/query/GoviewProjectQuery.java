@@ -56,4 +56,11 @@ public class GoviewProjectQuery implements Serializable {
      */
     @Schema(description = "项目名称关键词")
     private String keywords;
+
+    /**
+     * 分类 ID（0：未分类；为空：不过滤）
+     */
+    @Schema(description = "分类 ID（0：未分类；为空：不过滤）")
+    @Min(value = 0, message = "分类 ID 不能小于 {value}")
+    private Long categoryId;
 }

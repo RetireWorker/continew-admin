@@ -87,4 +87,8 @@ public class GoviewDatasetReq implements Serializable {
     @Schema(description = "备注")
     @Length(max = 500, message = "备注长度不能超过 {max} 个字符")
     private String remarks;
+
+    @Schema(description = "分类 ID（0：未分类；修改时为空表示不修改）")
+    @Min(value = 0, message = "分类 ID 不能小于 {value}")
+    private Long categoryId;
 }

@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +37,8 @@ import top.continew.admin.goview.auth.GoviewTokenService;
 import top.continew.admin.goview.exception.GoviewException;
 import top.continew.admin.goview.model.query.GoviewProjectQuery;
 import top.continew.admin.goview.model.req.GoviewLaunchReq;
+import top.continew.admin.goview.model.req.GoviewProjectEditReq;
+import top.continew.admin.goview.model.req.GoviewProjectUpdateReq;
 import top.continew.admin.goview.model.resp.GoviewLaunchResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.service.GoviewProjectService;
@@ -112,7 +115,30 @@ public class GoviewAdminController {
     public PageResp<GoviewProjectItemResp> page(@Valid GoviewProjectQuery query) {
         GoviewPrincipal principal = this.adminPrincipal();
         return PageResp.build(this.toBusiness(() -> goviewProjectService.page(query.getPage(),
-            query.getSize(), query.getKeywords(), principal)));
+            query.getSize(), query.getKeywords(), query.getCategoryId(), principal)));
+    }
+
+    /**
+     * 修改项目基本信息（含分类）。
+     *
+     * @param id  项目 ID
+     * @param req 修改参数
+     */
+    @Operation(summary = "修改项目", description = "categoryId=0 清空为未分类，为空不修改分类")
+    @SaCheckPermission("report:goview:design")
+    @PutMapping("/projects/{id}")
+    public void update(@PathVariable Long id, @Valid @RequestBody GoviewProjectUpdateReq req) {
+        GoviewProjectEditReq editReq = new GoviewProjectEditReq();
+        editReq.setId(id);
+        editReq.setProjectName(req.getProjectName());
+        editReq.setIndexImage(req.getIndexImage());
+        editReq.setRemarks(req.getRemarks());
+        editReq.setCategoryId(req.getCategoryId());
+        GoviewPrincipal principal = this.adminPrincipal();
+        this.toBusiness(() -> {
+            goviewProjectService.edit(editReq, principal);
+            return null;
+        });
     }
 
     /**

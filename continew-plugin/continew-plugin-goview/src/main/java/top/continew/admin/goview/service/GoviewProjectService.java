@@ -46,10 +46,11 @@ public interface GoviewProjectService {
      * @param page      页码（从 1 开始）
      * @param size      每页条数
      * @param keywords  项目名称关键词
+     * @param categoryId 分类 ID（0：未分类；为空：不过滤）
      * @param principal 调用主体
      * @return 分页结果
      */
-    Page<GoviewProjectItemResp> page(long page, long size, String keywords,
+    Page<GoviewProjectItemResp> page(long page, long size, String keywords, Long categoryId,
         GoviewPrincipal principal);
 
     /**

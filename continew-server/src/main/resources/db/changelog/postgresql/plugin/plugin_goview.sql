@@ -181,3 +181,61 @@ WHERE p."deleted" = 0
 -- changeset wyf:4
 -- comment 隐藏报表设计与报表查看菜单，仅保留列表页行内入口
 UPDATE "sys_menu" SET "is_hidden" = TRUE WHERE "id" IN (9020, 9030);
+
+-- changeset wyf:5
+-- comment GoView 报表与数据集分类：分类表、对象归属列及分类维护权限
+CREATE TABLE IF NOT EXISTS "goview_category" (
+    "id"          int8         NOT NULL,
+    "tenant_id"   int8         NOT NULL,
+    "biz_type"    varchar(16)  NOT NULL,
+    "parent_id"   int8         NOT NULL DEFAULT 0,
+    "name"        varchar(100) NOT NULL,
+    "sort"        int4         NOT NULL DEFAULT 0,
+    "create_user" int8         NOT NULL,
+    "create_time" timestamp    NOT NULL,
+    "update_user" int8         DEFAULT NULL,
+    "update_time" timestamp    DEFAULT NULL,
+    "deleted"     int8         NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_goview_category_name" UNIQUE ("tenant_id", "biz_type", "parent_id", "name", "deleted")
+);
+COMMENT ON COLUMN "goview_category"."id"          IS 'ID';
+COMMENT ON COLUMN "goview_category"."tenant_id"   IS '租户ID';
+COMMENT ON COLUMN "goview_category"."biz_type"    IS '业务类型（report：报表；dataset：数据集）';
+COMMENT ON COLUMN "goview_category"."parent_id"   IS '父分类ID（0：根分类）';
+COMMENT ON COLUMN "goview_category"."name"        IS '分类名称';
+COMMENT ON COLUMN "goview_category"."sort"        IS '排序';
+COMMENT ON COLUMN "goview_category"."create_user" IS '创建人';
+COMMENT ON COLUMN "goview_category"."create_time" IS '创建时间';
+COMMENT ON COLUMN "goview_category"."update_user" IS '修改人';
+COMMENT ON COLUMN "goview_category"."update_time" IS '修改时间';
+COMMENT ON COLUMN "goview_category"."deleted"     IS '是否已删除（0：否；id：是）';
+COMMENT ON TABLE  "goview_category"               IS 'GoView 报表与数据集分类';
+
+ALTER TABLE "goview_project" ADD COLUMN "category_id" int8 DEFAULT NULL;
+CREATE INDEX "idx_goview_project_category" ON "goview_project" ("tenant_id", "category_id", "deleted");
+COMMENT ON COLUMN "goview_project"."category_id" IS '分类ID（NULL：未分类）';
+
+ALTER TABLE "goview_dataset" ADD COLUMN "category_id" int8 DEFAULT NULL;
+CREATE INDEX "idx_goview_dataset_category" ON "goview_dataset" ("tenant_id", "category_id", "deleted");
+COMMENT ON COLUMN "goview_dataset"."category_id" IS '分类ID（NULL：未分类）';
+
+-- 分类维护按钮挂在报表列表下，权限码与 GOVIEW_PERMISSIONS 保持同名
+INSERT INTO "sys_menu"
+("id", "title", "parent_id", "type", "path", "name", "component", "redirect", "icon", "is_external", "is_cache", "is_hidden", "permission", "sort", "status", "create_user", "create_time")
+VALUES
+(9014, '新建分类', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:category:create', 4, 1, 1, NOW()),
+(9015, '修改分类', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:category:update', 5, 1, 1, NOW()),
+(9016, '删除分类', 9010, 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'report:goview:category:delete', 6, 1, 1, NOW());
+
+INSERT INTO "tenant_package_menu" ("package_id", "menu_id")
+SELECT p."id", m."menu_id"
+FROM "tenant_package" p
+CROSS JOIN (
+    SELECT 9014 AS "menu_id" UNION ALL SELECT 9015 UNION ALL SELECT 9016
+) m
+WHERE p."deleted" = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM "tenant_package_menu" pm
+      WHERE pm."package_id" = p."id" AND pm."menu_id" = m."menu_id"
+  );

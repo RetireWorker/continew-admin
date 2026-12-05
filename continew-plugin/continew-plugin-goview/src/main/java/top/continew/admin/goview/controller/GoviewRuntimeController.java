@@ -96,7 +96,7 @@ public class GoviewRuntimeController {
         @RequestParam(required = false) String keywords) {
         GoviewPrincipal principal = GoviewContextHolder.require();
         return GoViewPageResult
-            .ok(goviewProjectService.page(page, limit, keywords, principal));
+            .ok(goviewProjectService.page(page, limit, keywords, null, principal));
     }
 
     /**

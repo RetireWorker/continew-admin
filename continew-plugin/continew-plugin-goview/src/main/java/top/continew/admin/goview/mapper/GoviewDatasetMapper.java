@@ -47,12 +47,14 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
      * @param tenantId     租户 ID
      * @param keywords     名称、编码或 SQL 关键词
      * @param datasourceId 数据源 ID，为 {@code null} 时不筛选
+     * @param categoryId   分类 ID（0：未分类；为空：不过滤）
      * @return 分页结果
      */
     @Select("""
         <script>
-        SELECT id, tenant_id, datasource_id, code, name, sql_text, params_json, max_rows,
-               cache_seconds, status, remarks, create_user, create_time, update_user, update_time
+        SELECT id, tenant_id, category_id, datasource_id, code, name, sql_text, params_json,
+               max_rows, cache_seconds, status, remarks, create_user, create_time, update_user,
+               update_time
         FROM goview_dataset
         WHERE tenant_id = #{tenantId} AND deleted = 0
         <if test="keywords != null and keywords != ''">
@@ -63,13 +65,31 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
         <if test="datasourceId != null">
             AND datasource_id = #{datasourceId}
         </if>
+        <if test="categoryId != null and categoryId == 0">
+            AND category_id IS NULL
+        </if>
+        <if test="categoryId != null and categoryId != 0">
+            AND category_id IN (
+                WITH RECURSIVE category_tree AS (
+                    SELECT id, tenant_id FROM goview_category
+                    WHERE id = #{categoryId} AND tenant_id = #{tenantId}
+                      AND biz_type = 'dataset' AND deleted = 0
+                    UNION ALL
+                    SELECT c.id, c.tenant_id FROM goview_category c
+                    INNER JOIN category_tree t ON c.parent_id = t.id
+                    WHERE c.tenant_id = #{tenantId} AND c.biz_type = 'dataset' AND c.deleted = 0
+                )
+                SELECT id FROM category_tree
+            )
+        </if>
         ORDER BY update_time DESC, id DESC
         </script>
         """)
     IPage<GoviewDatasetDO> selectDatasetPage(IPage<GoviewDatasetDO> page,
         @Param("tenantId") Long tenantId,
         @Param("keywords") String keywords,
-        @Param("datasourceId") Long datasourceId);
+        @Param("datasourceId") Long datasourceId,
+        @Param("categoryId") Long categoryId);
 
     /**
      * 查询设计器下拉所需的数据集选项，仅返回白名单列。
@@ -105,8 +125,9 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
      * @return 数据集，不存在时返回 {@code null}
      */
     @Select("""
-        SELECT id, tenant_id, datasource_id, code, name, sql_text, params_json, max_rows,
-               cache_seconds, status, remarks, create_user, create_time, update_user, update_time
+        SELECT id, tenant_id, category_id, datasource_id, code, name, sql_text, params_json,
+               max_rows, cache_seconds, status, remarks, create_user, create_time, update_user,
+               update_time
         FROM goview_dataset
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         """)
@@ -121,8 +142,9 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
      * @return 数据集，不存在时返回 {@code null}
      */
     @Select("""
-        SELECT id, tenant_id, datasource_id, code, name, sql_text, params_json, max_rows,
-               cache_seconds, status, remarks, create_user, create_time, update_user, update_time
+        SELECT id, tenant_id, category_id, datasource_id, code, name, sql_text, params_json,
+               max_rows, cache_seconds, status, remarks, create_user, create_time, update_user,
+               update_time
         FROM goview_dataset
         WHERE code = #{code} AND tenant_id = #{tenantId} AND deleted = 0
         """)
@@ -164,6 +186,40 @@ public interface GoviewDatasetMapper extends BaseMapper<GoviewDatasetDO> {
         """)
     long countByDatasource(@Param("tenantId") Long tenantId,
         @Param("datasourceId") Long datasourceId);
+
+    /**
+     * 统计归属指定分类的数据集数量。
+     *
+     * @param tenantId   租户 ID
+     * @param categoryId 分类 ID
+     * @return 数量
+     */
+    @Select("""
+        SELECT COUNT(1)
+        FROM goview_dataset
+        WHERE tenant_id = #{tenantId} AND category_id = #{categoryId} AND deleted = 0
+        """)
+    long countByCategory(@Param("tenantId") Long tenantId,
+        @Param("categoryId") Long categoryId);
+
+    /**
+     * 修改数据集归属分类。
+     *
+     * @param id         数据集 ID
+     * @param tenantId   租户 ID
+     * @param categoryId 分类 ID，为 {@code null} 时清空
+     * @param userId     操作用户 ID
+     * @param updateTime 修改时间
+     * @return 影响行数
+     */
+    @Update("""
+        UPDATE goview_dataset
+        SET category_id = #{categoryId}, update_user = #{userId}, update_time = #{updateTime}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+        """)
+    int updateCategory(@Param("id") Long id, @Param("tenantId") Long tenantId,
+        @Param("categoryId") Long categoryId, @Param("userId") Long userId,
+        @Param("updateTime") LocalDateTime updateTime);
 
     /**
      * 逻辑删除数据集。

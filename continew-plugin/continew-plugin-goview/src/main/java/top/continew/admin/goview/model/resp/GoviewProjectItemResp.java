@@ -42,6 +42,12 @@ public class GoviewProjectItemResp implements Serializable {
     private String id;
 
     /**
+     * 分类 ID（空：未分类）
+     */
+    @Schema(description = "分类 ID（空：未分类）")
+    private String categoryId;
+
+    /**
      * 项目名称
      */
     @Schema(description = "项目名称")

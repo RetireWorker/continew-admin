@@ -26,6 +26,7 @@ import top.continew.admin.common.constant.GlobalConstants;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
 import top.continew.admin.goview.config.GoviewProperties;
+import top.continew.admin.goview.enums.GoviewCategoryBizTypeEnum;
 import top.continew.admin.goview.exception.GoviewException;
 import top.continew.admin.goview.mapper.GoviewProjectMapper;
 import top.continew.admin.goview.model.entity.GoviewProjectDO;
@@ -34,6 +35,7 @@ import top.continew.admin.goview.model.req.GoviewProjectEditReq;
 import top.continew.admin.goview.model.resp.GoviewProjectDetailResp;
 import top.continew.admin.goview.model.resp.GoviewProjectItemResp;
 import top.continew.admin.goview.model.resp.GoviewUploadResp;
+import top.continew.admin.goview.service.GoviewCategoryService;
 import top.continew.admin.goview.service.GoviewProjectService;
 import top.continew.admin.system.service.FileService;
 import top.continew.starter.storage.domain.model.resp.FileInfo;
@@ -70,16 +72,17 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
     private final GoviewProjectMapper baseMapper;
     private final FileService fileService;
     private final GoviewProperties properties;
+    private final GoviewCategoryService goviewCategoryService;
 
     @Override
-    public Page<GoviewProjectItemResp> page(long page, long size, String keywords,
+    public Page<GoviewProjectItemResp> page(long page, long size, String keywords, Long categoryId,
         GoviewPrincipal principal) {
         long current = Math.max(page, 1);
         long pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         String trimmedKeywords = keywords == null ? null : keywords.trim();
         IPage<GoviewProjectDO> result =
             baseMapper.selectProjectPage(new Page<>(current, pageSize), principal
-                .tenantId(), trimmedKeywords);
+                .tenantId(), trimmedKeywords, categoryId);
         Page<GoviewProjectItemResp> resp = new Page<>(result.getCurrent(), result.getSize(), result
             .getTotal());
         resp.setRecords(result.getRecords().stream().map(this::toItem).toList());
@@ -102,6 +105,8 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
         project.setState(STATE_UNPUBLISHED);
         project.setIndexImage(req.getIndexImage());
         project.setRemarks(req.getRemarks());
+        project.setCategoryId(goviewCategoryService.resolveCategoryId(req.getCategoryId(),
+            GoviewCategoryBizTypeEnum.REPORT, principal.tenantId()));
         project.setPublishedVersion(0);
         project.setVersion(0);
         project.setCreateUser(principal.userId());
@@ -138,8 +143,12 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
     @Override
     public void edit(GoviewProjectEditReq req, GoviewPrincipal principal) {
         this.getOwnedProject(req.getId(), principal);
+        Long categoryId = req.getCategoryId() == null ? null : req.getCategoryId() == 0
+            ? 0L
+            : goviewCategoryService.resolveCategoryId(req.getCategoryId(),
+                GoviewCategoryBizTypeEnum.REPORT, principal.tenantId());
         baseMapper.updateInfo(req.getId(), principal.tenantId(), req.getProjectName(), req
-            .getIndexImage(), req.getRemarks(), principal.userId(),
+            .getIndexImage(), req.getRemarks(), categoryId, principal.userId(),
             LocalDateTime
                 .now(GlobalConstants.DEFAULT_ZONE_ID));
     }
@@ -226,6 +235,9 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
 
     private void fillItem(GoviewProjectItemResp resp, GoviewProjectDO project) {
         resp.setId(String.valueOf(project.getId()));
+        resp.setCategoryId(project.getCategoryId() == null
+            ? null
+            : String.valueOf(project.getCategoryId()));
         resp.setProjectName(project.getProjectName());
         resp.setState(project.getState());
         resp.setIndexImage(project.getIndexImage());

@@ -32,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import top.continew.admin.common.enums.DisEnableStatusEnum;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
+import top.continew.admin.goview.enums.GoviewCategoryBizTypeEnum;
 import top.continew.admin.goview.enums.GoviewDataSourceTypeEnum;
 import top.continew.admin.goview.exception.GoviewDataSourceConfigException;
 import top.continew.admin.goview.exception.GoviewException;
@@ -42,6 +43,7 @@ import top.continew.admin.goview.model.entity.GoviewDatasetDO;
 import top.continew.admin.goview.model.query.GoviewDatasetQuery;
 import top.continew.admin.goview.model.req.GoviewDatasetParamReq;
 import top.continew.admin.goview.model.req.GoviewDatasetReq;
+import top.continew.admin.goview.model.req.GoviewDatasetUpdateReq;
 import top.continew.admin.goview.model.resp.GoviewDatasetPreviewResp;
 import top.continew.admin.goview.model.resp.GoviewDatasetResp;
 import top.continew.admin.goview.service.impl.GoviewDatasetServiceImpl;
@@ -63,10 +65,12 @@ class GoviewDatasetServiceTest {
     private static final long USER_ID = 1L;
     private static final long DATASET_ID = 30L;
     private static final long DATA_SOURCE_ID = 20L;
+    private static final long CATEGORY_ID = 40L;
 
     private GoviewDatasetMapper baseMapper;
     private GoviewDataSourceMapper dataSourceMapper;
     private GoviewDatasetExecutor executor;
+    private GoviewCategoryService categoryService;
     private GoviewDatasetServiceImpl service;
     private GoviewPrincipal principal;
 
@@ -75,7 +79,9 @@ class GoviewDatasetServiceTest {
         baseMapper = mock(GoviewDatasetMapper.class);
         dataSourceMapper = mock(GoviewDataSourceMapper.class);
         executor = mock(GoviewDatasetExecutor.class);
-        service = new GoviewDatasetServiceImpl(baseMapper, dataSourceMapper, executor);
+        categoryService = mock(GoviewCategoryService.class);
+        service = new GoviewDatasetServiceImpl(baseMapper, dataSourceMapper, executor,
+            categoryService);
         principal = new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DESIGN, null);
     }
 
@@ -133,7 +139,7 @@ class GoviewDatasetServiceTest {
         dataset.setParamsJson("[{\"name\":\"year\",\"type\":\"number\",\"required\":true}]");
         Page<GoviewDatasetDO> page = new Page<>(1, 10, 1);
         page.setRecords(List.of(dataset));
-        when(baseMapper.selectDatasetPage(any(), eq(TENANT_ID), isNull(), isNull()))
+        when(baseMapper.selectDatasetPage(any(), eq(TENANT_ID), isNull(), isNull(), isNull()))
             .thenReturn(page);
 
         Page<GoviewDatasetResp> result = service.page(new GoviewDatasetQuery(), TENANT_ID);
@@ -141,6 +147,38 @@ class GoviewDatasetServiceTest {
         assertThat(result.getRecords()).hasSize(1);
         assertThat(result.getRecords().get(0).getParams()).hasSize(1);
         assertThat(result.getRecords().get(0).getParams().get(0).getName()).isEqualTo("year");
+    }
+
+    @Test
+    void shouldAssignCategoryWhenUpdatingDataset() {
+        GoviewDatasetUpdateReq req = this.updateRequest(CATEGORY_ID);
+        when(baseMapper.selectByIdAndTenant(DATASET_ID, TENANT_ID)).thenReturn(dataset());
+        when(dataSourceMapper.selectByIdAndTenant(DATA_SOURCE_ID, TENANT_ID))
+            .thenReturn(dataSource());
+        when(baseMapper.countByCode(TENANT_ID, "sales_by_region", DATASET_ID)).thenReturn(0L);
+        when(baseMapper.updateById(any(GoviewDatasetDO.class))).thenReturn(1);
+        when(categoryService.resolveCategoryId(CATEGORY_ID, GoviewCategoryBizTypeEnum.DATASET,
+            TENANT_ID)).thenReturn(CATEGORY_ID);
+
+        service.update(req, TENANT_ID, USER_ID);
+
+        verify(baseMapper).updateCategory(eq(DATASET_ID), eq(TENANT_ID), eq(CATEGORY_ID),
+            eq(USER_ID), any());
+    }
+
+    @Test
+    void shouldClearCategoryWhenUpdatingDatasetWithZero() {
+        GoviewDatasetUpdateReq req = this.updateRequest(0L);
+        when(baseMapper.selectByIdAndTenant(DATASET_ID, TENANT_ID)).thenReturn(dataset());
+        when(dataSourceMapper.selectByIdAndTenant(DATA_SOURCE_ID, TENANT_ID))
+            .thenReturn(dataSource());
+        when(baseMapper.countByCode(TENANT_ID, "sales_by_region", DATASET_ID)).thenReturn(0L);
+        when(baseMapper.updateById(any(GoviewDatasetDO.class))).thenReturn(1);
+
+        service.update(req, TENANT_ID, USER_ID);
+
+        verify(baseMapper).updateCategory(eq(DATASET_ID), eq(TENANT_ID), isNull(), eq(USER_ID),
+            any());
     }
 
     @Test
@@ -276,6 +314,22 @@ class GoviewDatasetServiceTest {
         req.setMaxRows(10);
         req.setCacheSeconds(0);
         req.setStatus(DisEnableStatusEnum.ENABLE);
+        return req;
+    }
+
+    private GoviewDatasetUpdateReq updateRequest(Long categoryId) {
+        GoviewDatasetUpdateReq req = new GoviewDatasetUpdateReq();
+        req.setId(DATASET_ID);
+        req.setDatasourceId(DATA_SOURCE_ID);
+        req.setCode("sales_by_region");
+        req.setName("按区域统计销售");
+        req.setSqlText("SELECT region, SUM(amount) AS amount FROM sales "
+            + "WHERE year = :year GROUP BY region");
+        req.setParams(List.of(param("year", true)));
+        req.setMaxRows(10);
+        req.setCacheSeconds(0);
+        req.setStatus(DisEnableStatusEnum.ENABLE);
+        req.setCategoryId(categoryId);
         return req;
     }
 

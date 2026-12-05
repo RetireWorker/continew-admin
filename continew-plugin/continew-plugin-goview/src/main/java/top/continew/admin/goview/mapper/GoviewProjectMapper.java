@@ -46,23 +46,42 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
      * @param page     分页参数
      * @param tenantId 租户 ID
      * @param keywords 项目名称关键词
+     * @param categoryId 分类 ID（0：未分类；为空：不过滤）
      * @return 分页结果
      */
     @Select("""
         <script>
-        SELECT id, tenant_id, project_name, state, index_image, remarks, published_version, version,
-               create_user, create_time, update_user, update_time
+        SELECT id, tenant_id, category_id, project_name, state, index_image, remarks,
+               published_version, version, create_user, create_time, update_user, update_time
         FROM goview_project
         WHERE tenant_id = #{tenantId} AND deleted = 0
         <if test="keywords != null and keywords != ''">
             AND project_name LIKE CONCAT('%', #{keywords}, '%')
+        </if>
+        <if test="categoryId != null and categoryId == 0">
+            AND category_id IS NULL
+        </if>
+        <if test="categoryId != null and categoryId != 0">
+            AND category_id IN (
+                WITH RECURSIVE category_tree AS (
+                    SELECT id, tenant_id FROM goview_category
+                    WHERE id = #{categoryId} AND tenant_id = #{tenantId}
+                      AND biz_type = 'report' AND deleted = 0
+                    UNION ALL
+                    SELECT c.id, c.tenant_id FROM goview_category c
+                    INNER JOIN category_tree t ON c.parent_id = t.id
+                    WHERE c.tenant_id = #{tenantId} AND c.biz_type = 'report' AND c.deleted = 0
+                )
+                SELECT id FROM category_tree
+            )
         </if>
         ORDER BY update_time DESC, id DESC
         </script>
         """)
     IPage<GoviewProjectDO> selectProjectPage(IPage<GoviewProjectDO> page,
         @Param("tenantId") Long tenantId,
-        @Param("keywords") String keywords);
+        @Param("keywords") String keywords,
+        @Param("categoryId") Long categoryId);
 
     /**
      * 根据 ID 查询项目
@@ -72,8 +91,9 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
      * @return 项目，不存在时返回 {@code null}
      */
     @Select("""
-        SELECT id, tenant_id, project_name, state, index_image, remarks, draft_content, published_content,
-               published_version, version, create_user, create_time, update_user, update_time
+        SELECT id, tenant_id, category_id, project_name, state, index_image, remarks, draft_content,
+               published_content, published_version, version, create_user, create_time, update_user,
+               update_time
         FROM goview_project
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
         """)
@@ -148,6 +168,7 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
      * @param projectName 项目名称
      * @param indexImage 缩略图地址
      * @param remarks    备注
+     * @param categoryId 分类 ID（0：清空为未分类；为空：不修改）
      * @param userId     操作用户 ID
      * @param updateTime 修改时间
      * @return 影响行数
@@ -159,6 +180,12 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
             <if test="projectName != null">project_name = #{projectName},</if>
             <if test="indexImage != null">index_image = #{indexImage},</if>
             <if test="remarks != null">remarks = #{remarks},</if>
+            <if test="categoryId != null">
+                <choose>
+                    <when test="categoryId == 0">category_id = NULL,</when>
+                    <otherwise>category_id = #{categoryId},</otherwise>
+                </choose>
+            </if>
             update_user = #{userId}, update_time = #{updateTime},
         </set>
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -166,8 +193,24 @@ public interface GoviewProjectMapper extends BaseMapper<GoviewProjectDO> {
         """)
     int updateInfo(@Param("id") Long id, @Param("tenantId") Long tenantId,
         @Param("projectName") String projectName, @Param("indexImage") String indexImage,
-        @Param("remarks") String remarks, @Param("userId") Long userId,
+        @Param("remarks") String remarks, @Param("categoryId") Long categoryId,
+        @Param("userId") Long userId,
         @Param("updateTime") LocalDateTime updateTime);
+
+    /**
+     * 统计归属指定分类的报表数量。
+     *
+     * @param tenantId   租户 ID
+     * @param categoryId 分类 ID
+     * @return 数量
+     */
+    @Select("""
+        SELECT COUNT(1)
+        FROM goview_project
+        WHERE tenant_id = #{tenantId} AND category_id = #{categoryId} AND deleted = 0
+        """)
+    long countByCategory(@Param("tenantId") Long tenantId,
+        @Param("categoryId") Long categoryId);
 
     /**
      * 逻辑删除项目

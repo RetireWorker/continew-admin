@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serial;
 import java.io.Serializable;
@@ -64,4 +65,11 @@ public class GoviewProjectEditReq implements Serializable {
     @Schema(description = "备注")
     @Length(max = 500, message = "备注长度不能超过 {max} 个字符")
     private String remarks;
+
+    /**
+     * 分类 ID（0：清空为未分类；为空：不修改）
+     */
+    @Schema(description = "分类 ID（0：清空为未分类；为空：不修改）")
+    @Min(value = 0, message = "分类 ID 不能小于 {value}")
+    private Long categoryId;
 }
