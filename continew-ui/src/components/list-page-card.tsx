@@ -12,7 +12,7 @@ interface ListPageCardProps {
   /** Omitted by a tab whose page already renders its own title. */
   readonly title?: string
   readonly description?: string
-  /** A filter tree or summary panel left of the table, such as the GoView category tree. */
+  /** A filter tree or summary panel; it gets its own card left of the list, or above it below `lg`. */
   readonly sidebar?: ReactNode
   /** Search and filter controls, on the left of the row above the table. */
   readonly filters?: ReactNode
@@ -23,8 +23,11 @@ interface ListPageCardProps {
 }
 
 /**
- * The card every list screen shares: an optional title row, the filter and toolbar row above the
- * table, and the fullscreen spacer that keeps the page height stable while the table expands.
+ * The list card every list screen shares: an optional title row, the filter and toolbar row above
+ * the table, and the fullscreen spacer that keeps the page height stable while the table expands.
+ *
+ * A `sidebar` turns the page into two columns from `lg` up. The sidebar and the list each keep
+ * their own card so the category tree does not read as part of the list; below `lg` they stack.
  */
 export function ListPageCard({
   title,
@@ -35,8 +38,8 @@ export function ListPageCard({
   fullscreen,
   children
 }: ListPageCardProps) {
-  return (
-    <Card className="pb-0">
+  const listCard = (
+    <Card className={cn('pb-0', sidebar && 'min-w-0 flex-1')}>
       {title ? (
         <CardHeader>
           <CardTitle className="text-xl">{title}</CardTitle>
@@ -49,9 +52,7 @@ export function ListPageCard({
           <div ref={fullscreen.spacerRef} style={{ height: fullscreen.reservedHeight }} />
         ) : null}
 
-        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && 'lg:flex-row lg:items-start')}>
-          {sidebar ? <aside className="min-w-0 px-4 lg:w-60 lg:shrink-0 lg:pr-0">{sidebar}</aside> : null}
-
+        <div className="flex min-w-0 flex-col gap-4">
           <div
             ref={fullscreen.fullscreenRef}
             className={cn('flex min-w-0 flex-1 flex-col gap-4', fullscreen.isFullscreen && 'bg-background')}
@@ -63,5 +64,18 @@ export function ListPageCard({
         </div>
       </CardContent>
     </Card>
+  )
+
+  if (!sidebar) {
+    return listCard
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
+      <aside className="min-w-0 lg:w-60 lg:shrink-0">
+        <Card className="px-(--card-spacing)">{sidebar}</Card>
+      </aside>
+      {listCard}
+    </div>
   )
 }

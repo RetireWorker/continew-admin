@@ -103,6 +103,8 @@ interface GoviewCategoryTreePanelProps {
 /**
  * 报表列表与数据集管理共用的分类树。
  *
+ * 面板本身不带卡片外观，作为列表页侧栏渲染时由 `ListPageCard` 提供外层卡片。
+ *
  * 固定入口「全部」不参与过滤；分类节点按权限提供新建子分类、重命名、移动与删除。树数据由页面
  * 传入，两个页面因此与表单共用同一份分类查询缓存。
  */
@@ -162,7 +164,7 @@ export function GoviewCategoryTreePanel({
   const formDialog = dialog?.kind === 'create' || dialog?.kind === 'rename' ? dialog : null
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border bg-card p-2">
+    <div className="flex flex-col gap-2">
       <div className="flex min-h-8 items-center justify-between gap-2 px-1">
         <span className="text-sm font-medium">分类</span>
         {canCreate ? (
