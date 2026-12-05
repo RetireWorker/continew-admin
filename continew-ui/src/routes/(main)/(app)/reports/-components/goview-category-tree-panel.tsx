@@ -93,7 +93,7 @@ interface GoviewCategoryTreePanelProps {
   readonly categories: readonly GoviewCategoryNode[]
   readonly isPending: boolean
   readonly isError: boolean
-  /** `all`、`0` 或分类 ID，始终是字符串。 */
+  /** `all` 或分类 ID，始终是字符串；残留的 `0` 不匹配任何节点。 */
   readonly selectedKey: string
   readonly onSelect: (key: string) => void
   readonly onRetry: () => void
@@ -103,8 +103,8 @@ interface GoviewCategoryTreePanelProps {
 /**
  * 报表列表与数据集管理共用的分类树。
  *
- * 固定入口「全部」不参与过滤，「未分类」对应 `categoryId=0`；分类节点按权限提供新建子分类、
- * 重命名、移动与删除。树数据由页面传入，两个页面因此与表单共用同一份分类查询缓存。
+ * 固定入口「全部」不参与过滤；分类节点按权限提供新建子分类、重命名、移动与删除。树数据由页面
+ * 传入，两个页面因此与表单共用同一份分类查询缓存。
  */
 export function GoviewCategoryTreePanel({
   bizType,

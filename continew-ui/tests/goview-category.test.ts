@@ -79,16 +79,16 @@ describe('goview category tree', () => {
     expect(idsOf(normalizeGoviewCategoryTree(backendTree)[0].children)).toEqual([BIG_CHILD_A, BIG_CHILD_B])
   })
 
-  it('gives 全部 and 未分类 the agreed categoryId semantics', () => {
+  it('gives 全部 and category ids the agreed semantics without an 未分类 entry', () => {
     expect(categoryIdForSelection(GOVIEW_CATEGORY_ALL_KEY)).toBeUndefined()
     expect(categoryIdForSelection(GOVIEW_CATEGORY_UNCATEGORIZED_KEY)).toBe('0')
     expect(categoryIdForSelection(BIG_PARENT)).toBe(BIG_PARENT)
     expect(categoryIdForSelection('')).toBeUndefined()
 
     const filterTree = toGoviewCategoryFilterTreeData(buildGoviewCategoryTree(rows))
-    expect(filterTree.slice(0, 2).map(node => node.id)).toEqual([GOVIEW_CATEGORY_ALL_KEY, '0'])
+    expect(filterTree.map(node => node.id)).toEqual([GOVIEW_CATEGORY_ALL_KEY, BIG_ROOT, BIG_PARENT])
+    expect(filterTree.map(node => node.label)).not.toContain('未分类')
     expect(filterTree[0].label).toBe('全部')
-    expect(filterTree[1].label).toBe('未分类')
   })
 
   it('maps category ids to names and falls back to 未分类 for null and 0', () => {

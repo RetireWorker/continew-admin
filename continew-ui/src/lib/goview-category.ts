@@ -1,4 +1,4 @@
-import { FolderTree, Inbox, LayoutGrid } from 'lucide-react'
+import { FolderTree, LayoutGrid } from 'lucide-react'
 
 import type { TreeNodeData } from '@/components/ui/tree'
 import type { GoviewCategoryBizType, GoviewCategoryNode } from '@/lib/api/goview'
@@ -6,7 +6,7 @@ import type { GoviewCategoryBizType, GoviewCategoryNode } from '@/lib/api/goview
 /** 树中固定入口：全部（不传 categoryId）。 */
 export const GOVIEW_CATEGORY_ALL_KEY = 'all'
 
-/** 固定入口：未分类（后端约定 categoryId=0）。 */
+/** 分类 ID `0`：未分类，用于列表展示与查询参数。 */
 export const GOVIEW_CATEGORY_UNCATEGORIZED_KEY = '0'
 
 /** 构建分类树所需的最小行；既接受扁平列表，也接受后端已组装好的树。 */
@@ -141,7 +141,7 @@ export function categoryNameOf(categoryId: string | null | undefined, names: Rea
   return names.get(categoryId) ?? `分类 #${categoryId}`
 }
 
-/** 分类维护树的节点：子分类可挂操作，固定入口不带 data。 */
+/** 分类筛选树的节点：固定「全部」入口不带 data，分类节点可挂操作。 */
 export function toGoviewCategoryFilterTreeData(
   categories: readonly GoviewCategoryNode[]
 ): TreeNodeData<GoviewCategoryNode>[] {
@@ -150,11 +150,6 @@ export function toGoviewCategoryFilterTreeData(
       id: GOVIEW_CATEGORY_ALL_KEY,
       label: '全部',
       icon: LayoutGrid
-    },
-    {
-      id: GOVIEW_CATEGORY_UNCATEGORIZED_KEY,
-      label: '未分类',
-      icon: Inbox
     },
     ...toGoviewCategoryPickerData(categories)
   ]

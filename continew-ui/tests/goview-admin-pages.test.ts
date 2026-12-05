@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { GOVIEW_PERMISSIONS, type GoviewCategoryBizType, type GoviewCategoryNode } from '@/lib/api/goview'
 import { goviewKeys } from '@/lib/query-keys'
 import { getRouter } from '@/router'
+import { GoviewCategoryTreePanel } from '@/routes/(main)/(app)/reports/-components/goview-category-tree-panel'
 import { Route as DatasourcesRoute } from '@/routes/(main)/(app)/reports/datasources/route'
 import { Route as DatasetsRoute } from '@/routes/(main)/(app)/reports/datasets/route'
 import { Route as ReportsRoute } from '@/routes/(main)/(app)/reports/list/route'
@@ -92,9 +93,32 @@ describe('report admin pages', () => {
 
     expect(markup).toContain('销售分析')
     expect(markup).toContain('全部')
-    expect(markup).toContain('未分类')
+    expect(markup).not.toContain('未分类')
     expect(markup).not.toContain('新建分类')
     expect(markup).not.toContain('分类操作')
+  })
+
+  it('renders a residual 0 selection without an 未分类 node', () => {
+    permissions.current = [GOVIEW_PERMISSIONS.list]
+    const markup = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(GoviewCategoryTreePanel, {
+          bizType: 'report',
+          categories: [salesCategory],
+          isPending: false,
+          isError: false,
+          selectedKey: '0',
+          onSelect: () => {},
+          onRetry: () => {}
+        })
+      )
+    )
+
+    expect(markup).toContain('全部')
+    expect(markup).toContain('销售分析')
+    expect(markup).not.toContain('未分类')
   })
 
   it('shows category create and node actions only to the matching permission', () => {
@@ -123,6 +147,8 @@ describe('report admin pages', () => {
     })
 
     expect(markup).toContain('销售分析')
+    expect(markup).toContain('全部')
+    expect(markup).not.toContain('未分类')
     expect(markup).not.toContain('新建分类')
   })
 })
