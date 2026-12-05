@@ -58,10 +58,10 @@ export function applyThemeMode(mode: ThemeMode, root: ThemeTarget = document.doc
 
 /**
  * Applies a route-owned palette on `<html>` so portalled layers and native controls inherit it.
- * `null` hands the class back to the signed-in user's saved theme.
+ * `null` hands the class back to the signed-in user's saved theme. It always reconciles because the
+ * boot script may already have painted this route dark before route metadata was available.
  */
 export function applyRouteTheme(theme: RouteTheme, root: ThemeTarget = document.documentElement) {
-  if (routeTheme === theme) return
   routeTheme = theme
   withThemeTransitionGuard(root, () => syncThemeClass(root))
 }

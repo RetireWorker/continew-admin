@@ -74,4 +74,14 @@ describe('route theme', () => {
     expect(root.classList.contains('dark')).toBe(true)
     expect(root.style.colorScheme).toBe('dark')
   })
+
+  it('reconciles a boot-time dark class when the mounted route is not dark', () => {
+    root.setAttribute('data-theme-mode', 'light')
+    root.classList.add('dark')
+    root.style.colorScheme = 'dark'
+
+    applyRouteTheme(null)
+    expect(root.classList.contains('dark')).toBe(false)
+    expect(root.style.colorScheme).toBe('light')
+  })
 })
