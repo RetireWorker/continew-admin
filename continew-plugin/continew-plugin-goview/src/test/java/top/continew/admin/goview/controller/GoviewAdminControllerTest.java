@@ -25,19 +25,33 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import top.continew.admin.common.config.TenantExtensionProperties;
 import top.continew.admin.common.context.UserContextHolder;
 import top.continew.admin.goview.auth.GoviewPrincipal;
 import top.continew.admin.goview.auth.GoviewScope;
 import top.continew.admin.goview.auth.GoviewTokenService;
 import top.continew.admin.goview.model.req.GoviewProjectCreateReq;
+import top.continew.admin.goview.model.resp.GoviewProjectCreateResp;
 import top.continew.admin.goview.service.GoviewProjectService;
+import top.continew.starter.web.annotation.EnableGlobalResponse;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -67,14 +81,14 @@ class GoviewAdminControllerTest {
         when(projectService.create(any(GoviewProjectCreateReq.class), any(GoviewPrincipal.class)))
             .thenReturn("42");
 
-        String id;
+        GoviewProjectCreateResp resp;
         try (MockedStatic<UserContextHolder> context = mockStatic(UserContextHolder.class)) {
             context.when(UserContextHolder::getUserId).thenReturn(USER_ID);
             context.when(UserContextHolder::getTenantId).thenReturn(TENANT_ID);
-            id = controller.create(req);
+            resp = controller.create(req);
         }
 
-        assertEquals("42", id);
+        assertEquals("42", resp.id());
         ArgumentCaptor<GoviewProjectCreateReq> reqCaptor =
             ArgumentCaptor.forClass(GoviewProjectCreateReq.class);
         ArgumentCaptor<GoviewPrincipal> principalCaptor =
@@ -83,6 +97,36 @@ class GoviewAdminControllerTest {
         assertSame(req, reqCaptor.getValue());
         assertEquals(new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DESIGN, null),
             principalCaptor.getValue());
+    }
+
+    @Test
+    void createReturnsProjectIdInsideGlobalResponseEnvelope() throws Exception {
+        AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
+        context.setServletContext(new MockServletContext());
+        context.register(GlobalResponseTestConfiguration.class);
+        context.refresh();
+
+        try {
+            GoviewProjectService projectService = context.getBean(GoviewProjectService.class);
+            when(projectService.create(any(GoviewProjectCreateReq.class),
+                any(GoviewPrincipal.class))).thenReturn("1849000000000000001");
+            MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).build();
+            try (
+                MockedStatic<UserContextHolder> userContext = mockStatic(UserContextHolder.class)) {
+                userContext.when(UserContextHolder::getUserId).thenReturn(USER_ID);
+                userContext.when(UserContextHolder::getTenantId).thenReturn(TENANT_ID);
+
+                mockMvc
+                    .perform(post("/goview/admin/projects").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectName\":\"销售大屏\",\"categoryId\":3}"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.code").value("0"))
+                    .andExpect(jsonPath("$.data.id").value("1849000000000000001"));
+            }
+        } finally {
+            context.close();
+        }
     }
 
     @Test
@@ -113,5 +157,25 @@ class GoviewAdminControllerTest {
         assertNotNull(permission);
         assertEquals("report:goview:create", permission.value()[0]);
         assertEquals("/projects", method.getAnnotation(PostMapping.class).value()[0]);
+    }
+
+    /**
+     * 复现启动类的全局响应配置，确保控制器返回值经过统一封装。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebMvc
+    @EnableGlobalResponse
+    static class GlobalResponseTestConfiguration {
+
+        @Bean
+        GoviewProjectService goviewProjectService() {
+            return mock(GoviewProjectService.class);
+        }
+
+        @Bean
+        GoviewAdminController goviewAdminController(GoviewProjectService projectService) {
+            return new GoviewAdminController(projectService, mock(GoviewTokenService.class),
+                new TenantExtensionProperties());
+        }
     }
 }

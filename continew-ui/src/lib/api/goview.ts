@@ -121,6 +121,10 @@ export interface GoviewProjectCreateReq {
   categoryId?: string | null
 }
 
+export interface GoviewProjectCreateResp {
+  id: string
+}
+
 export interface GoviewLaunchReq {
   mode: GoviewLaunchMode
   /** Omitted unless the caller needs a read-only draft token; defaults to the mode. */
@@ -139,9 +143,9 @@ export function listGoviewProjects(query: GoviewProjectPageQuery, signal?: Abort
   return http.get<PageResp<GoviewProjectResp>>('/goview/admin/projects', { query, signal })
 }
 
-/** Creates a project in the current tenant and returns its string id. */
+/** Creates a project in the current tenant and returns its string id wrapped in the API envelope. */
 export function createGoviewProject(body: GoviewProjectCreateReq) {
-  return http.post<string>('/goview/admin/projects', body)
+  return http.post<GoviewProjectCreateResp>('/goview/admin/projects', body)
 }
 
 /**

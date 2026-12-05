@@ -22,7 +22,12 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { useFillFormOnce } from '@/hooks/use-fill-form-once'
-import { createGoviewProject, goviewKeys, type GoviewProjectCreateReq } from '@/lib/api/goview'
+import {
+  createGoviewProject,
+  goviewKeys,
+  type GoviewProjectCreateReq,
+  type GoviewProjectCreateResp
+} from '@/lib/api/goview'
 
 import { GoviewCategoryTreeSelect } from './goview-category-tree-select'
 
@@ -64,10 +69,10 @@ export function ReportCreateDialog({ open, onClose }: ReportCreateDialogProps) {
     validationLogic: revalidateLogic(),
     validators: { onDynamic: formSchema },
     onSubmit: async ({ value }) => {
-      let id: string
+      let created: GoviewProjectCreateResp
 
       try {
-        id = await createGoviewProject(toGoviewProjectCreateReq(value))
+        created = await createGoviewProject(toGoviewProjectCreateReq(value))
       } catch {
         // The HTTP layer already shows the backend message verbatim; keep the dialog open.
         return
@@ -76,7 +81,7 @@ export function ReportCreateDialog({ open, onClose }: ReportCreateDialogProps) {
       onClose()
       void queryClient.invalidateQueries({ queryKey: goviewKeys.lists() })
       toast.add({ title: '新建报表成功', type: 'success' })
-      void navigate({ to: '/reports/design', search: { reportId: String(id) } })
+      void navigate({ to: '/reports/design', search: { reportId: String(created.id) } })
     }
   })
 
