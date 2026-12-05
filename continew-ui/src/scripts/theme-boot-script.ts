@@ -9,9 +9,8 @@
  * `parse` mirrors `parsePreference` in preferences-config.ts; keep the two in step.
  */
 import { getPreferenceStorageKey, PREFERENCE_KEYS, PREFERENCE_REGISTRY } from '../lib/preferences/preferences-config'
-import { DARK_ROUTE_PATHS } from '../lib/preferences/route-theme'
 
-export function buildThemeBootScript(basePath = '/'): string {
+export function buildThemeBootScript(): string {
   // Only preferences that reach the DOM are needed before the first paint.
   const entries = PREFERENCE_KEYS.flatMap(key => {
     const d = PREFERENCE_REGISTRY[key] as Record<string, unknown>
@@ -63,8 +62,6 @@ export function buildThemeBootScript(basePath = '/'): string {
         }
 
         var themeMode = "light";
-        var basePath = ${JSON.stringify(basePath)};
-        var darkRoutePaths = ${JSON.stringify(DARK_ROUTE_PATHS)};
 
         ENTRIES.forEach(function (e) {
           var raw = e[1] ? cookies[e[0]] : readLocal(e[0]);
@@ -81,20 +78,8 @@ export function buildThemeBootScript(basePath = '/'): string {
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : themeMode === "dark" ? "dark" : "light";
 
-        var routeDark = false;
-        try {
-          var path = location.pathname;
-          if (basePath !== "/") {
-            if (basePath.charAt(basePath.length - 1) !== "/") basePath += "/";
-            if (path.indexOf(basePath) === 0) path = path.slice(basePath.length - 1);
-          }
-          path = path.replace(/\\/+$/, "") || "/";
-          routeDark = darkRoutePaths.indexOf(path) >= 0;
-        } catch (e) {}
-
-        var effectiveMode = routeDark ? "dark" : resolvedMode;
-        root.classList.toggle("dark", effectiveMode === "dark");
-        root.style.colorScheme = effectiveMode;
+        root.classList.toggle("dark", resolvedMode === "dark");
+        root.style.colorScheme = resolvedMode;
       } catch (e) {
         console.warn("ThemeBootScript error:", e);
       }

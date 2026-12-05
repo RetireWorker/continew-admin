@@ -6,11 +6,11 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { BAIDU_ANALYTICS_PLACEHOLDER, buildBaiduAnalyticsScript } from './src/scripts/baidu-analytics-script'
 import { buildThemeBootScript } from './src/scripts/theme-boot-script'
 
-function themeBootPlugin(basePath: string): Plugin {
+function themeBootPlugin(): Plugin {
   return {
     name: 'continew:theme-boot',
     transformIndexHtml(html) {
-      return html.replace('<!--theme-boot-->', () => `<script>${buildThemeBootScript(basePath)}</script>`)
+      return html.replace('<!--theme-boot-->', () => `<script>${buildThemeBootScript()}</script>`)
     }
   }
 }
@@ -51,10 +51,9 @@ export default defineConfig(({ mode }) => {
   // is not swept up by the `/hub` rule.
   const rawHubPrefix = (VITE_WORKBENCH_HUB_URL ?? '').trim().replace(/\/+$/, '')
   const hubPrefix = rawHubPrefix.startsWith('/') && rawHubPrefix.length > 1 ? `${rawHubPrefix}/` : null
-  const basePath = VITE_BASE_PATH || '/'
 
   return {
-    base: basePath,
+    base: VITE_BASE_PATH || '/',
     resolve: {
       tsconfigPaths: true
     },
@@ -108,7 +107,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     plugins: [
-      themeBootPlugin(basePath),
+      themeBootPlugin(),
       baiduAnalyticsPlugin(VITE_BAIDU_ANALYTICS_ID),
       tanstackRouter({ target: 'react', autoCodeSplitting: true }),
       react(),

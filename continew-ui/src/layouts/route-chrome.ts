@@ -1,8 +1,9 @@
 import { useRouterState } from '@tanstack/react-router'
 
-import { normalizePathname } from '@/lib/preferences/route-theme'
-
-export { normalizePathname }
+export function normalizePathname(pathname: string): string {
+  if (pathname === '/') return pathname
+  return pathname.replace(/\/+$/, '') || '/'
+}
 
 /**
  * Route metadata the application shell reads through `staticData`.
@@ -13,8 +14,6 @@ export { normalizePathname }
 export interface AppRouteStaticData {
   /** `bare` removes the admin frame: no sidebar, header, tab bar, footer or content padding. */
   readonly chrome?: 'bare'
-  /** Forces the dark palette for this route, independent of the signed-in user's theme. */
-  readonly theme?: 'dark'
   /** Lets the page request the same chrome-less shell as `bare` at runtime. */
   readonly immersive?: boolean
 }
@@ -22,11 +21,6 @@ export interface AppRouteStaticData {
 /** Pure check shared by the shell hook and its tests. */
 export function hasBareChrome(matches: readonly { readonly staticData?: unknown }[]): boolean {
   return matches.some(match => (match.staticData as AppRouteStaticData | undefined)?.chrome === 'bare')
-}
-
-/** Whether the active route tree asked for a fixed dark palette. */
-export function hasDarkTheme(matches: readonly { readonly staticData?: unknown }[]): boolean {
-  return matches.some(match => (match.staticData as AppRouteStaticData | undefined)?.theme === 'dark')
 }
 
 /** Whether the active route tree opted into a page-controlled immersive shell. */
@@ -61,10 +55,6 @@ function useRouteChrome(check: (matches: readonly { readonly staticData?: unknow
 /** Whether the active route tree asked to render without the admin frame. */
 export function useBareChrome(): boolean {
   return useRouteChrome(hasBareChrome)
-}
-
-export function useDarkTheme(): boolean {
-  return useRouteChrome(hasDarkTheme)
 }
 
 export function useImmersiveChrome(): boolean {

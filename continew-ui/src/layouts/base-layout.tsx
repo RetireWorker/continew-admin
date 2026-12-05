@@ -31,7 +31,7 @@ import { MessageSocket, NoticePopup } from './message-effects'
 import { DocumentTitle, GlobalShortcuts, RouteProgress, UpdateChecker, Watermark } from './page-effects'
 import { PageSurface } from './page-surface'
 import { usePathname } from './route-info'
-import { useBareChrome, useDarkTheme, useImmersiveChrome } from './route-chrome'
+import { useBareChrome, useImmersiveChrome } from './route-chrome'
 import { useShellStore } from './shell-store'
 import { AdminSidebar } from './sidebar/admin-sidebar'
 import { MixedSidebar, type MixedColumnEntry } from './sidebar/mixed-sidebar'
@@ -203,7 +203,6 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
   const isMobile = useIsMobile()
   const pathname = usePathname()
   const bare = useBareChrome()
-  const dark = useDarkTheme()
   const immersiveRoute = useImmersiveChrome()
   const { groups } = useMenuGroups()
   const roots = React.useMemo(() => toMenuRoots(groups), [groups])
@@ -451,10 +450,7 @@ export function BaseLayout({ defaultOpen, children }: { defaultOpen: boolean; ch
           aria-label="偏好设置"
           size="icon"
           onClick={() => setPreferencesOpen(true)}
-          className={cn(
-            'fixed top-1/2 right-0 z-50 -translate-y-1/2 rounded-r-none shadow-lg',
-            dark && 'border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
-          )}
+          className="fixed top-1/2 right-0 z-50 -translate-y-1/2 rounded-r-none shadow-lg"
         >
           <Settings />
         </Button>
