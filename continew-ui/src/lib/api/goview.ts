@@ -113,6 +113,14 @@ export interface GoviewProjectUpdateReq {
   categoryId?: string | null
 }
 
+/** 新建报表；`categoryId` 省略或为 `"0"` 时归入未分类。 */
+export interface GoviewProjectCreateReq {
+  projectName: string
+  indexImage?: string
+  remarks?: string
+  categoryId?: string | null
+}
+
 export interface GoviewLaunchReq {
   mode: GoviewLaunchMode
   /** Omitted unless the caller needs a read-only draft token; defaults to the mode. */
@@ -129,6 +137,11 @@ export function launchGoview(body: GoviewLaunchReq, signal?: AbortSignal) {
 /** One page of projects in the current tenant. */
 export function listGoviewProjects(query: GoviewProjectPageQuery, signal?: AbortSignal) {
   return http.get<PageResp<GoviewProjectResp>>('/goview/admin/projects', { query, signal })
+}
+
+/** Creates a project in the current tenant and returns its string id. */
+export function createGoviewProject(body: GoviewProjectCreateReq) {
+  return http.post<string>('/goview/admin/projects', body)
 }
 
 /**
@@ -187,6 +200,7 @@ export function deleteGoviewCategory(id: string) {
 /** Permission codes of the report screens, from the plan's menu table. */
 export const GOVIEW_PERMISSIONS = {
   list: 'report:goview:list',
+  create: 'report:goview:create',
   design: 'report:goview:design',
   view: 'report:goview:view',
   publish: 'report:goview:publish',
