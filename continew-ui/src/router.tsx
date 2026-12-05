@@ -1,12 +1,14 @@
 import { createRouter } from '@tanstack/react-router'
 
 import { PagePending } from '@/layouts/page-pending'
+import { parseSearch } from '@/lib/search-params'
 
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
   return createRouter({
     routeTree,
+    parseSearch,
     // Mirrors Vite's `base` so router links keep the deploy sub-path (GitHub Pages project sites).
     basepath: import.meta.env.BASE_URL,
     scrollRestoration: true,
