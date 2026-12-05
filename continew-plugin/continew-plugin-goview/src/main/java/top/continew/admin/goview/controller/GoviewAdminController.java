@@ -78,12 +78,12 @@ public class GoviewAdminController {
      * @return 令牌及会话信息
      */
     @Operation(summary = "启动 GoView",
-        description = "按模式校验 report:goview:design 或 report:goview:view 权限，签发 15 分钟短时令牌")
+        description = "按模式与数据范围校验 report:goview:design 或 report:goview:view 权限，签发 15 分钟短时令牌")
     // 响应体与请求头含短时令牌，禁止写入 sys_log
     @Log(excludes = {Include.REQUEST_HEADERS, Include.RESPONSE_HEADERS, Include.RESPONSE_BODY})
     @PostMapping("/launch")
     public GoviewLaunchResp launch(@Valid @RequestBody GoviewLaunchReq req) {
-        GoviewScope scope = GoviewScope.of(req.getMode());
+        GoviewScope scope = this.resolveScope(req);
         StpUtil.checkPermission(scope.getPermission());
         Long userId = UserContextHolder.getUserId();
         Long tenantId = this.resolveTenantId();
@@ -98,7 +98,7 @@ public class GoviewAdminController {
             .expiresIn(goviewTokenService.getTtlSeconds())
             .tenantId(String.valueOf(tenantId))
             .userId(String.valueOf(userId))
-            .mode(scope.getCode())
+            .mode(req.getMode())
             .projectId(req.getProjectId() == null ? null : String.valueOf(req.getProjectId()))
             .build();
     }
@@ -193,6 +193,21 @@ public class GoviewAdminController {
         Long tenantId = UserContextHolder.getTenantId();
         // 租户插件关闭时登录态没有租户归属，数据统一落在默认租户
         return tenantId == null ? tenantExtensionProperties.getDefaultTenantId() : tenantId;
+    }
+
+    private GoviewScope resolveScope(GoviewLaunchReq req) {
+        String scopeCode = req.getScope() == null ? req.getMode() : req.getScope();
+        GoviewScope scope = GoviewScope.of(scopeCode);
+        if (scope == null) {
+            throw new BusinessException("不支持的权限范围");
+        }
+        // 设计器只接受可写范围，查看界面只接受只读范围；草稿预览必须走查看界面
+        boolean designMode = "design".equals(req.getMode());
+        boolean designScope = scope == GoviewScope.DESIGN;
+        if (designMode != designScope) {
+            throw new BusinessException("权限范围与打开模式不匹配");
+        }
+        return scope;
     }
 
     private GoviewPrincipal adminPrincipal() {

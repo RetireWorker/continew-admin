@@ -60,18 +60,20 @@ export function ReportList() {
   // A plain handler rather than `useMutation`: that hook returns a fresh object every render, which
   // would rebuild the column array (and re-parse the table) on every render.
   const handlePublish = React.useCallback(
-    async (project: GoviewProjectResp) => {
-      const isPublished = project.state === 1
+    async (project: GoviewProjectResp, action: 'publish' | 'republish' | 'unpublish') => {
       setPendingProject(project)
 
       try {
-        if (isPublished) {
+        if (action === 'unpublish') {
           await unpublishGoviewProject(project.id)
         } else {
           await publishGoviewProject(project.id)
         }
 
-        toast.add({ title: isPublished ? '已取消发布' : '发布成功', type: 'success' })
+        toast.add({
+          title: action === 'unpublish' ? '已取消发布' : action === 'republish' ? '发布已更新' : '发布成功',
+          type: 'success'
+        })
         // The published snapshot version changes too, so every cached page of the list is stale.
         void queryClient.invalidateQueries({ queryKey: goviewKeys.lists() })
       } catch {
@@ -105,7 +107,9 @@ export function ReportList() {
         return
       }
 
-      void handlePublish(project)
+      if (action === 'publish' || action === 'republish' || action === 'unpublish') {
+        void handlePublish(project, action)
+      }
     },
     [handlePublish, navigate]
   )

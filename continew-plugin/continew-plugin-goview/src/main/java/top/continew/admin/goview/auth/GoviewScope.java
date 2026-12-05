@@ -33,6 +33,11 @@ public enum GoviewScope {
     DESIGN("design", "report:goview:design"),
 
     /**
+     * 草稿预览：只读草稿
+     */
+    DRAFT("draft", "report:goview:design"),
+
+    /**
      * 查看：只读已发布快照
      */
     VIEW("view", "report:goview:view");
@@ -48,7 +53,7 @@ public enum GoviewScope {
     /**
      * 根据编码解析权限范围。
      *
-     * @param code 编码（design / view）
+     * @param code 编码（design / draft / view）
      * @return 权限范围，编码未知时返回 {@code null}
      */
     public static GoviewScope of(String code) {
@@ -63,9 +68,12 @@ public enum GoviewScope {
     /**
      * 是否允许写入。
      *
-     * @return 设计范围返回 {@code true}
+     * @return 仅设计范围返回 {@code true}
      */
     public boolean isWritable() {
-        return this == DESIGN;
+        return switch (this) {
+            case DESIGN -> true;
+            case DRAFT, VIEW -> false;
+        };
     }
 }

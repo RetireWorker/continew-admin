@@ -107,10 +107,12 @@ export function buildGoviewSrc(base: string, mode: GoviewMode, projectId: string
  * Host preview address for a project: `/reports/view?reportId={id}`.
  *
  * The preview opens as a separate Admin page in `view` mode, so it needs no GoView token in the URL;
- * `projectId` is escaped because it comes from a frame message.
+ * `projectId` is escaped because it comes from a frame message. The designer passes `draft` so the
+ * preview reads the current draft; the list page omits it and keeps reading the published snapshot.
  */
-export function buildGoviewPreviewUrl(projectId: string) {
-  return `/reports/view?reportId=${encodeURIComponent(projectId)}`
+export function buildGoviewPreviewUrl(projectId: string, scope?: 'draft') {
+  const query = `reportId=${encodeURIComponent(projectId)}`
+  return `/reports/view?${query}${scope === 'draft' ? '&scope=draft' : ''}`
 }
 
 /**

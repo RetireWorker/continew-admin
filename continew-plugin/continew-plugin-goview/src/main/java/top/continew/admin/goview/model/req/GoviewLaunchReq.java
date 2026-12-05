@@ -46,6 +46,14 @@ public class GoviewLaunchReq implements Serializable {
     private String mode;
 
     /**
+     * 数据范围（design：草稿可写；draft：草稿只读；view：已发布只读），省略时按 mode 推导
+     */
+    @Schema(description = "数据范围（design：草稿可写；draft：草稿只读；view：已发布只读），省略时按 mode 推导",
+        example = "draft")
+    @Pattern(regexp = "design|draft|view", message = "范围只能是 design、draft 或 view")
+    private String scope;
+
+    /**
      * 项目 ID
      */
     @Schema(description = "项目 ID", example = "1")

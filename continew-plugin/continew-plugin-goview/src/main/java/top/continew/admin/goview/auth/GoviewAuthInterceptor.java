@@ -40,7 +40,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>
  * 仅匹配 {@code /goview/runtime/**}。校验 Goview 短时令牌的签名、受众、有效期与范围，
- * 并以令牌中的租户 ID 覆盖请求头解析出的租户上下文；查看范围仅放行 GET 请求。
+ * 并以令牌中的租户 ID 覆盖请求头解析出的租户上下文；只读范围仅放行 GET 请求。
  * </p>
  *
  * @author wyf

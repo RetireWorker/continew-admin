@@ -120,7 +120,7 @@ public class GoviewRuntimeController {
      * @param projectId 项目 ID
      * @return 项目详情
      */
-    @Operation(summary = "查询项目内容", description = "查看范围返回已发布快照，设计范围返回草稿")
+    @Operation(summary = "查询项目内容", description = "查看范围返回已发布快照，设计与草稿预览范围返回草稿")
     @ExcludeFromGlobalResponse
     @GetMapping("/project/getData")
     public GoViewResult<GoviewProjectDetailResp> getData(@RequestParam(PROJECT_ID) Long projectId) {

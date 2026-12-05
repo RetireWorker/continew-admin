@@ -122,8 +122,15 @@ public class GoviewProjectServiceImpl implements GoviewProjectService {
         GoviewProjectDetailResp resp = new GoviewProjectDetailResp();
         this.fillItem(resp, project);
         resp.setVersion(project.getVersion());
-        resp.setContent(principal.scope() == GoviewScope.VIEW ? project
-            .getPublishedContent() : project.getDraftContent());
+        resp.setContent(switch (principal.scope()) {
+            case VIEW -> project.getPublishedContent();
+            case DESIGN, DRAFT -> project.getDraftContent();
+        });
+        if (principal.scope() == GoviewScope.DRAFT) {
+            // 未发布项目 state=-1 会让 GoView 预览页跳过渲染；草稿预览令牌只用于查看当前草稿，
+            // 因此不返回发布状态，避免草稿被宿主的发布状态判断拦下。
+            resp.setState(null);
+        }
         return resp;
     }
 

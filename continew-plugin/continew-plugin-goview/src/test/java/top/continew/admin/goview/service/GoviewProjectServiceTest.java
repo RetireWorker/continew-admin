@@ -17,6 +17,7 @@
 package top.continew.admin.goview.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -112,6 +113,20 @@ class GoviewProjectServiceTest {
         assertEquals("{\"published\":true}", resp.getContent());
         assertEquals("10", resp.getId());
         assertEquals("2026-12-04 10:00:00", resp.getCreateTime());
+    }
+
+    @Test
+    void draftPreviewReadsDraftWithoutPublishGate() {
+        project.setState(-1);
+        when(baseMapper.selectProject(PROJECT_ID, TENANT_ID)).thenReturn(project);
+
+        GoviewProjectDetailResp resp = service.getData(PROJECT_ID, principal(TENANT_ID,
+            GoviewScope.DRAFT));
+
+        assertEquals("{\"draft\":true}", resp.getContent());
+        assertEquals(3, resp.getVersion());
+        // GoView 预览页以 state=-1 判定未发布并跳过渲染，草稿预览不能携带该状态
+        assertNull(resp.getState());
     }
 
     @Test

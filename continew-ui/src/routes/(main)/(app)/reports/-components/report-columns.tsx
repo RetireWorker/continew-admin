@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Pen, Rocket, Settings2, Trash2, Undo2 } from 'lucide-react'
+import { Eye, Pen, RefreshCw, Rocket, Settings2, Trash2, Undo2 } from 'lucide-react'
 
 import { RowActionsMenu } from '@/components/row-actions-menu'
 import { StatusBadge } from '@/components/status-cell'
@@ -11,7 +11,24 @@ import { EMPTY_PLACEHOLDER } from '@/lib/constants'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 
 /** The row actions the table raises; the screen decides which of them the user may trigger. */
-export type ReportAction = 'design' | 'edit' | 'preview' | 'publish' | 'unpublish' | 'delete'
+export type ReportAction = 'design' | 'edit' | 'preview' | 'publish' | 'republish' | 'unpublish' | 'delete'
+
+type ReportPublishAction = Extract<ReportAction, 'publish' | 'republish' | 'unpublish'>
+
+interface ReportPublishActionItem {
+  readonly action: ReportPublishAction
+  readonly label: string
+}
+
+/** Publish-state actions: an unpublished row can only publish, a published row can update or withdraw. */
+export function getPublishActions(published: boolean): readonly ReportPublishActionItem[] {
+  return published
+    ? [
+        { action: 'republish', label: '发布更新' },
+        { action: 'unpublish', label: '取消发布' }
+      ]
+    : [{ action: 'publish', label: '发布' }]
+}
 
 interface ReportColumnOptions {
   /** Index of the first row on the current page, so 序号 stays continuous across pages. */
@@ -66,7 +83,7 @@ type RowActionsProps = Omit<ReportColumnOptions, 'rowOffset' | 'categoryName'> &
 
 function RowActions({ project, canDesign, canView, canPublish, canDelete, isMutating, onAction }: RowActionsProps) {
   const published = isPublished(project)
-  const hasGroup = canDesign || canView || (canPublish && published)
+  const hasGroup = canDesign || canView || canPublish
   const hasSecondary = canDelete
 
   return (
@@ -105,15 +122,18 @@ function RowActions({ project, canDesign, canView, canPublish, canDelete, isMuta
               预览
             </DropdownMenuItem>
           ) : null}
-          {canPublish ? (
-            <DropdownMenuItem
-              disabled={isMutating}
-              onClick={() => onAction(published ? 'unpublish' : 'publish', project)}
-            >
-              {published ? <Undo2 /> : <Rocket />}
-              {published ? '取消发布' : '发布'}
-            </DropdownMenuItem>
-          ) : null}
+          {canPublish
+            ? getPublishActions(published).map(item => (
+                <DropdownMenuItem
+                  key={item.action}
+                  disabled={isMutating}
+                  onClick={() => onAction(item.action, project)}
+                >
+                  {item.action === 'unpublish' ? <Undo2 /> : item.action === 'republish' ? <RefreshCw /> : <Rocket />}
+                  {item.label}
+                </DropdownMenuItem>
+              ))
+            : null}
         </DropdownMenuGroup>
         {hasGroup && hasSecondary ? <DropdownMenuSeparator /> : null}
         {canDelete ? (

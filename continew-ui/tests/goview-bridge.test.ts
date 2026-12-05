@@ -64,6 +64,12 @@ describe('buildGoviewPreviewUrl', () => {
     expect(buildGoviewPreviewUrl('../x?y=1#z')).toBe('/reports/view?reportId=..%2Fx%3Fy%3D1%23z')
     expect(buildGoviewPreviewUrl('42')).not.toMatch(/token|authorization/i)
   })
+
+  it('marks designer previews as draft scope', () => {
+    expect(buildGoviewPreviewUrl('42', 'draft')).toBe('/reports/view?reportId=42&scope=draft')
+    expect(buildGoviewPreviewUrl('../x?y=1#z', 'draft')).toBe('/reports/view?reportId=..%2Fx%3Fy%3D1%23z&scope=draft')
+    expect(buildGoviewPreviewUrl('42', 'draft')).not.toMatch(/token|authorization/i)
+  })
 })
 
 describe('goviewOriginOf', () => {

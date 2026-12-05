@@ -100,6 +100,16 @@ class GoviewTokenServiceTest {
     }
 
     @Test
+    void shouldRoundTripDraftScope() {
+        String token = service
+            .issue(new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DRAFT, 7L));
+
+        assertEquals("draft", JWT.of(token).getPayload("scope"));
+        assertEquals(new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DRAFT, 7L),
+            service.verify(token));
+    }
+
+    @Test
     void shouldIssueDistinctTokensForSamePrincipal() {
         GoviewPrincipal principal =
             new GoviewPrincipal(USER_ID, TENANT_ID, GoviewScope.DESIGN, null);

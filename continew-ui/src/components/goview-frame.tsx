@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
-import { launchGoview, type GoviewLaunchResp } from '@/lib/api/goview'
+import { launchGoview, type GoviewLaunchResp, type GoviewLaunchScope } from '@/lib/api/goview'
 import { API_BASE_URL } from '@/lib/http'
 import {
   buildGoviewInit,
@@ -69,6 +69,8 @@ type FrameState =
 
 interface GoviewFrameProps {
   readonly mode: GoviewMode
+  /** Explicit token scope; omit to let the backend derive it from `mode`. */
+  readonly scope?: GoviewLaunchScope
   readonly projectId: string | number
   /** Overrides `VITE_GOVIEW_URL`; both a root-relative and an absolute base are accepted. */
   readonly base?: string
@@ -88,7 +90,7 @@ interface GoviewFrameProps {
  * project's own GoView build: a same-origin deployment of it can reach this page's DOM. Pointing
  * `VITE_GOVIEW_URL` at a third party is not a supported deployment.
  */
-export function GoviewFrame({ mode, projectId, base, className }: GoviewFrameProps) {
+export function GoviewFrame({ mode, scope, projectId, base, className }: GoviewFrameProps) {
   const goviewBase = goviewBaseFromEnv(base ?? import.meta.env.VITE_GOVIEW_URL)
   const goviewOrigin = goviewOriginOf(goviewBase, window.location.origin)
   const apiBase = joinUrl(API_BASE_URL, RUNTIME_PATH)
@@ -137,7 +139,7 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
 
     void (async () => {
       try {
-        const launch = await launchGoview({ mode, projectId })
+        const launch = await launchGoview({ mode, scope, projectId })
 
         if (!cancelled) {
           setState({ phase: 'loading', launch })
@@ -159,7 +161,7 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
     return () => {
       cancelled = true
     }
-  }, [goviewOrigin, mode, projectId, reloadNonce])
+  }, [goviewOrigin, mode, scope, projectId, reloadNonce])
 
   // A frame that never greets us is a deployment that is down, not a slow render: answer with a
   // retryable state instead of an empty box.
@@ -221,7 +223,7 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
           renewalsRef.current += 1
           void (async () => {
             try {
-              const launch = await launchGoview({ mode, projectId })
+              const launch = await launchGoview({ mode, scope, projectId })
               // The designer stays mounted: swap the token in place so its document, and the draft it
               // holds, survive. A frame that reloaded instead sends `GOVIEW_READY` next.
               setState({ phase: 'live', launch })
@@ -245,7 +247,10 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
           // A separate Admin page in `view` mode keeps this designer mounted and its draft intact.
           // `noopener` as a feature string makes window.open return null even on success, so sever
           // the opener manually after detecting a real block instead.
-          const popup = window.open(buildGoviewPreviewUrl(message.projectId), '_blank')
+          const popup = window.open(
+            buildGoviewPreviewUrl(message.projectId, mode === 'design' ? 'draft' : undefined),
+            '_blank'
+          )
           if (!popup) {
             toast.add({ title: '预览窗口被浏览器拦截，请允许弹窗', type: 'error' })
             break
@@ -258,7 +263,7 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
 
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [apiBase, goviewOrigin, markDirty, mode, post, projectId, state])
+  }, [apiBase, goviewOrigin, markDirty, mode, post, projectId, scope, state])
 
   // Once the Admin session is gone, the frame must stop holding a usable token: tell it to drop the
   // in-memory copy and take the screen down with it.
@@ -303,7 +308,7 @@ export function GoviewFrame({ mode, projectId, base, className }: GoviewFramePro
           <iframe
             // A new key per project (and per manual reload) guarantees the previous document, and the
             // token inside it, cannot outlive the screen that asked for it.
-            key={`${mode}:${projectId}:${reloadNonce}`}
+            key={`${mode}:${scope ?? 'auto'}:${projectId}:${reloadNonce}`}
             ref={iframeRef}
             title={mode === 'design' ? '报表设计器' : '报表预览'}
             src={src}

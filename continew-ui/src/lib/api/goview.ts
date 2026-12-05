@@ -13,6 +13,9 @@ import type { PageResp } from '@/lib/api/types'
 /** Editor mode granted by a launch: `design` edits the draft, `view` opens the published snapshot. */
 export type GoviewLaunchMode = 'design' | 'view'
 
+/** Data scope granted by a launch: `draft` reads the current draft without write access. */
+export type GoviewLaunchScope = GoviewLaunchMode | 'draft'
+
 /** `-1` unpublished, `1` published — the same encoding the GoView front end uses. */
 export type GoviewProjectState = -1 | 1
 
@@ -112,6 +115,8 @@ export interface GoviewProjectUpdateReq {
 
 export interface GoviewLaunchReq {
   mode: GoviewLaunchMode
+  /** Omitted unless the caller needs a read-only draft token; defaults to the mode. */
+  scope?: GoviewLaunchScope
   /** Omitted to obtain a token for creating a project; the backend rejects an id outside the tenant. */
   projectId?: string | number
 }
@@ -199,6 +204,17 @@ export const GOVIEW_PERMISSIONS = {
   categoryUpdate: 'report:goview:category:update',
   categoryDelete: 'report:goview:category:delete'
 } as const
+
+/**
+ * Permission required by one launch.
+ *
+ * A draft preview reads the draft with a read-only token, but it is still a designer-only surface:
+ * the token scope maps to `report:goview:design`, never the published-view permission.
+ */
+export function goviewLaunchPermission(mode: GoviewLaunchMode, scope?: GoviewLaunchScope) {
+  const effective = scope ?? mode
+  return effective === 'view' ? GOVIEW_PERMISSIONS.view : GOVIEW_PERMISSIONS.design
+}
 
 /** `DisEnableStatusEnum` as the two GoView admin tables store it: 1 启用, 2 停用. */
 export type GoviewStatus = 1 | 2
