@@ -104,7 +104,17 @@ export function buildGoviewSrc(base: string, mode: GoviewMode, projectId: string
 }
 
 /**
- * Host preview address for a project: `/reports/view?reportId={id}`.
+ * Prefixes an app path with Vite's deployment base (`/` in dev, `/admin/` behind a sub-path).
+ *
+ * A root-absolute path would resolve against the origin and drop the sub-path, so a new tab would
+ * 404. `BASE_URL` ends with a slash, which is removed here so the joined address never contains `//`.
+ */
+function withBasePath(path: string) {
+  return `${import.meta.env.BASE_URL.replace(/\/+$/, '')}${path}`
+}
+
+/**
+ * Host preview address for a project: `${BASE_URL}reports/view?reportId={id}`.
  *
  * The preview opens as a separate Admin page in `view` mode, so it needs no GoView token in the URL;
  * `projectId` is escaped because it comes from a frame message. The designer passes `draft` so the
@@ -112,7 +122,7 @@ export function buildGoviewSrc(base: string, mode: GoviewMode, projectId: string
  */
 export function buildGoviewPreviewUrl(projectId: string, scope?: 'draft') {
   const query = `reportId=${encodeURIComponent(projectId)}`
-  return `/reports/view?${query}${scope === 'draft' ? '&scope=draft' : ''}`
+  return withBasePath(`/reports/view?${query}${scope === 'draft' ? '&scope=draft' : ''}`)
 }
 
 /**

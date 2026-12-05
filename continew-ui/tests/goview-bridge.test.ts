@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildGoviewInit,
@@ -16,6 +16,10 @@ const ADMIN_ORIGIN = 'https://admin.example.com'
 const CHILD_WINDOW = { name: 'goview-frame' } as unknown as MessageEventSource
 /** Fixture only: the bridge forwards whatever string the launch endpoint returned. */
 const FAKE_TOKEN = 'fake-goview-token'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe('joinUrl', () => {
   it('keeps exactly one slash between base and path', () => {
@@ -63,12 +67,22 @@ describe('buildGoviewPreviewUrl', () => {
     expect(buildGoviewPreviewUrl('42')).toBe('/reports/view?reportId=42')
     expect(buildGoviewPreviewUrl('../x?y=1#z')).toBe('/reports/view?reportId=..%2Fx%3Fy%3D1%23z')
     expect(buildGoviewPreviewUrl('42')).not.toMatch(/token|authorization/i)
+    expect(buildGoviewPreviewUrl('42')).not.toContain('//')
   })
 
   it('marks designer previews as draft scope', () => {
     expect(buildGoviewPreviewUrl('42', 'draft')).toBe('/reports/view?reportId=42&scope=draft')
     expect(buildGoviewPreviewUrl('../x?y=1#z', 'draft')).toBe('/reports/view?reportId=..%2Fx%3Fy%3D1%23z&scope=draft')
     expect(buildGoviewPreviewUrl('42', 'draft')).not.toMatch(/token|authorization/i)
+  })
+
+  it('keeps the deployed sub-path in the preview address', () => {
+    vi.stubEnv('BASE_URL', '/admin/')
+
+    expect(buildGoviewPreviewUrl('42')).toBe('/admin/reports/view?reportId=42')
+    expect(buildGoviewPreviewUrl('../x?y=1#z')).toBe('/admin/reports/view?reportId=..%2Fx%3Fy%3D1%23z')
+    expect(buildGoviewPreviewUrl('42', 'draft')).toBe('/admin/reports/view?reportId=42&scope=draft')
+    expect(buildGoviewPreviewUrl('42')).not.toContain('//')
   })
 })
 

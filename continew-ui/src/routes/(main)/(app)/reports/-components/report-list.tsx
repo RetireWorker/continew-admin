@@ -24,6 +24,7 @@ import {
   unpublishGoviewProject
 } from '@/lib/api/goview'
 import type { PageResp } from '@/lib/api/types'
+import { buildGoviewPreviewUrl } from '@/lib/goview-bridge'
 import { categoryIdForSelection, GOVIEW_CATEGORY_ALL_KEY } from '@/lib/goview-category'
 
 import { GoviewCategoryTreePanel } from './goview-category-tree-panel'
@@ -31,12 +32,18 @@ import { type ReportAction, createReportColumns } from './report-columns'
 import { ReportDeleteDialog } from './report-delete-dialog'
 import { ReportFormDrawer } from './report-form-drawer'
 
+/** Opens the published snapshot in a new tab without navigating the list away. */
+export function openReportPreview(projectId: GoviewProjectResp['id']) {
+  window.open(buildGoviewPreviewUrl(String(projectId)), '_blank', 'noopener,noreferrer')
+}
+
 /**
  * Report list: server-side paging plus the host-side publish/unpublish and delete actions.
  *
- * Design and preview navigate to their own screens (each mounts a `GoviewFrame`) rather than opening
- * the designer here: a frame inside a table page would be torn down by every filter or page change,
- * and the unsaved-work guard belongs to the frame's own lifecycle.
+ * Design navigates to its own screen and preview opens one in a new tab (each mounts a `GoviewFrame`)
+ * rather than opening the designer here: a frame inside a table page would be torn down by every
+ * filter or page change, and the unsaved-work guard belongs to the frame's own lifecycle. Opening
+ * the preview separately also keeps this list's filters, page and scroll position intact.
  */
 export function ReportList() {
   const [keyword, setKeyword] = React.useState('')
@@ -98,7 +105,7 @@ export function ReportList() {
       }
 
       if (action === 'preview') {
-        void navigate({ to: '/reports/view', search: { reportId: String(project.id) } })
+        openReportPreview(project.id)
         return
       }
 
