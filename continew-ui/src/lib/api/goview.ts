@@ -373,8 +373,11 @@ export function listGoviewDatasourceOptions(signal?: AbortSignal) {
   })
 }
 
-/** Size of the single page the dropdown reads; beyond it the screen says the list is capped. */
-export const DATASOURCE_OPTION_PAGE_SIZE = 200
+/**
+ * Size of the single page the dropdown reads; beyond it the screen says the list is capped. Kept
+ * within the 1-100 range of `GoviewDataSourceQuery.size`, or the list endpoint rejects the request.
+ */
+export const DATASOURCE_OPTION_PAGE_SIZE = 100
 
 /** Parameter value types the dataset executor binds; sent to the backend as the param's `type`. */
 export type GoviewDatasetParamType = 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE'
