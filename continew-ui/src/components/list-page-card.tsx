@@ -73,7 +73,7 @@ export function ListPageCard({
   return (
     <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
       <aside className="min-w-0 lg:w-60 lg:shrink-0">
-        <Card className="[--card-spacing:--spacing(2)]">{sidebar}</Card>
+        <Card className="px-(--card-spacing)">{sidebar}</Card>
       </aside>
       {listCard}
     </div>
