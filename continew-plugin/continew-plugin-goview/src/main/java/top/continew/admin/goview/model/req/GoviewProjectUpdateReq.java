@@ -45,27 +45,27 @@ public class GoviewProjectUpdateReq implements Serializable {
      * 项目名称
      */
     @Schema(description = "项目名称", example = "销售大屏")
-    @Length(max = 100, message = "项目名称长度不能超过 {max} 个字符")
+    @Length(max = 100, message = "{validation.name.maxLength}")
     private String projectName;
 
     /**
      * 缩略图地址
      */
     @Schema(description = "缩略图地址")
-    @Length(max = 500, message = "缩略图地址长度不能超过 {max} 个字符")
+    @Length(max = 500, message = "{validation.goview.project.thumbnail.maxLength}")
     private String indexImage;
 
     /**
      * 备注
      */
     @Schema(description = "备注")
-    @Length(max = 500, message = "备注长度不能超过 {max} 个字符")
+    @Length(max = 500, message = "{validation.remark.maxLength}")
     private String remarks;
 
     /**
      * 分类 ID（0：清空为未分类；为空：不修改）
      */
     @Schema(description = "分类 ID（0：清空为未分类；为空：不修改）")
-    @Min(value = 0, message = "分类 ID 不能小于 {value}")
+    @Min(value = 0, message = "{validation.goview.categoryId.min}")
     private Long categoryId;
 }

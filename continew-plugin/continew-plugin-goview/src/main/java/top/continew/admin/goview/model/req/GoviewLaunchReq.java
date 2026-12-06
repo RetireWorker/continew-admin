@@ -41,8 +41,8 @@ public class GoviewLaunchReq implements Serializable {
      * 模式（design：设计；view：查看）
      */
     @Schema(description = "模式（design：设计；view：查看）", example = "design")
-    @NotNull(message = "模式不能为空")
-    @Pattern(regexp = "design|view", message = "模式只能是 design 或 view")
+    @NotNull(message = "{validation.goview.launch.mode.required}")
+    @Pattern(regexp = "design|view", message = "{validation.goview.launch.mode.pattern}")
     private String mode;
 
     /**
@@ -50,7 +50,7 @@ public class GoviewLaunchReq implements Serializable {
      */
     @Schema(description = "数据范围（design：草稿可写；draft：草稿只读；view：已发布只读），省略时按 mode 推导",
         example = "draft")
-    @Pattern(regexp = "design|draft|view", message = "范围只能是 design、draft 或 view")
+    @Pattern(regexp = "design|draft|view", message = "{validation.goview.launch.scope.pattern}")
     private String scope;
 
     /**

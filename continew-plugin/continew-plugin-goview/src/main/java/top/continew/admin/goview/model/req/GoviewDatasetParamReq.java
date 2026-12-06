@@ -39,19 +39,20 @@ public class GoviewDatasetParamReq implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "参数名", example = "year")
-    @NotBlank(message = "参数名不能为空")
-    @Length(max = 64, message = "参数名长度不能超过 {max} 个字符")
-    @Pattern(regexp = "^[A-Za-z][A-Za-z0-9_]*$", message = "参数名只能以字母开头并可包含字母、数字和下划线")
+    @NotBlank(message = "{validation.name.required}")
+    @Length(max = 64, message = "{validation.name.maxLength}")
+    @Pattern(regexp = "^[A-Za-z][A-Za-z0-9_]*$",
+        message = "{validation.goview.datasetParam.name.pattern}")
     private String name;
 
     @Schema(description = "参数类型", example = "string")
-    @Length(max = 20, message = "参数类型长度不能超过 {max} 个字符")
+    @Length(max = 20, message = "{validation.type.maxLength}")
     private String type;
 
     @Schema(description = "是否必填", example = "true")
     private Boolean required;
 
     @Schema(description = "默认值")
-    @Length(max = 200, message = "默认值长度不能超过 {max} 个字符")
+    @Length(max = 200, message = "{validation.goview.datasetParam.defaultValue.maxLength}")
     private String defaultValue;
 }

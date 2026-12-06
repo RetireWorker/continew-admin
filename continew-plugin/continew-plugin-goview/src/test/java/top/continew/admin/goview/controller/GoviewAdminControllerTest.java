@@ -138,14 +138,16 @@ class GoviewAdminControllerTest {
         Set<ConstraintViolation<GoviewProjectCreateReq>> blankViolations = validator
             .validate(blank);
         assertTrue(blankViolations.stream()
-            .anyMatch(violation -> "项目名称不能为空".equals(violation.getMessage())));
+            .anyMatch(violation -> "{validation.name.required}".equals(violation
+                .getMessageTemplate())));
 
         GoviewProjectCreateReq overlong = new GoviewProjectCreateReq();
         overlong.setProjectName("报".repeat(101));
         Set<ConstraintViolation<GoviewProjectCreateReq>> overlongViolations = validator
             .validate(overlong);
         assertTrue(overlongViolations.stream()
-            .anyMatch(violation -> violation.getMessage().contains("100")));
+            .anyMatch(violation -> "{validation.name.maxLength}".equals(violation
+                .getMessageTemplate())));
     }
 
     @Test

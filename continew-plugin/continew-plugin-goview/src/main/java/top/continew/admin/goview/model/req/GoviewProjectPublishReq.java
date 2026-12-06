@@ -40,13 +40,13 @@ public class GoviewProjectPublishReq implements Serializable {
      * 项目 ID
      */
     @Schema(description = "项目 ID", example = "1")
-    @NotNull(message = "项目 ID 不能为空")
+    @NotNull(message = "{validation.id.required}")
     private Long id;
 
     /**
      * 发布状态（1：发布；-1：取消发布）
      */
     @Schema(description = "发布状态（1：发布；-1：取消发布）", example = "1")
-    @NotNull(message = "发布状态不能为空")
+    @NotNull(message = "{validation.goview.project.publishStatus.required}")
     private Integer state;
 }
