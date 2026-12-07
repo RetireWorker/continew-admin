@@ -14,12 +14,14 @@ import { Card } from '@/components/ui/card'
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { type DataResourceResp } from '@/lib/api/data-rule'
 import { MENU_TYPE, MENU_TYPE_KEYS, type MenuResp } from '@/lib/api/menu'
 import { EMPTY_PLACEHOLDER } from '@/lib/constants'
 import { formatLocalDateTime } from '@/lib/display-date'
 import { useI18n } from '@/lib/i18n'
 import { resolveMenuIcon } from '@/navigation/menu-icons'
 
+import { DataRulePanel } from './data-rule/data-rule-panel'
 import {
   getMenuButtonCount,
   MENU_TYPE_TONES,
@@ -31,11 +33,13 @@ import {
 /** Pins the header row while the rows scroll; the opaque card colour keeps scrolled rows from bleeding through. */
 const STICKY_HEAD_CLASS = cn(
   'sticky top-0 z-10 bg-[linear-gradient(var(--muted),var(--muted)),linear-gradient(var(--card),var(--card))]',
-  "after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-border after:content-['']"
+  "before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border before:content-['']"
 )
 
 interface MenuDetailWorkspaceProps {
   readonly node: MenuResp | null
+  /** 关联到当前菜单节点的数据资源；有值时展示该资源的数据规则配置。 */
+  readonly dataResource?: DataResourceResp | null
   readonly emptyTitle?: string
   readonly isLoading: boolean
   /** The tree's filters also narrow the lists here, so one search explains what both panels show. */
@@ -117,6 +121,7 @@ function resolveChildIcon(child: MenuResp) {
 
 export function MenuDetailWorkspace({
   node,
+  dataResource,
   emptyTitle,
   isLoading,
   keyword,
@@ -309,7 +314,9 @@ export function MenuDetailWorkspace({
                   <TableHead className={cn(STICKY_HEAD_CLASS, 'px-4')}>{t('menu.permission')}</TableHead>
                   <TableHead className={cn(STICKY_HEAD_CLASS, 'w-20 px-4 text-right')}>{t('crud.sort')}</TableHead>
                   <TableHead className={cn(STICKY_HEAD_CLASS, 'w-24 px-4')}>{t('crud.status')}</TableHead>
-                  <TableHead className={cn(STICKY_HEAD_CLASS, 'w-24 px-4 text-center')}>{t('crud.actions')}</TableHead>
+                  <TableHead pinned="end" className={cn(STICKY_HEAD_CLASS, 'w-24 px-4 text-center')}>
+                    {t('crud.actions')}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -323,17 +330,23 @@ export function MenuDetailWorkspace({
                     <TableCell className="px-4">
                       <StatusCell status={btn.status} />
                     </TableCell>
-                    <TableCell className="px-4 text-center">
-                      <RowActionsMenu showMenu={canUpdate || canDelete}>
-                        {canUpdate && (
-                          <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={() => onEdit(btn)}>
+                    <TableCell pinned="end" className="px-4 text-center">
+                      <RowActionsMenu
+                        primary={
+                          canUpdate ? (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t('crud.edit')}
+                              title={t('crud.edit')}
+                              onClick={() => onEdit(btn)}
+                            >
                               <PenLine />
-                              {t('crud.edit')}
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        )}
-                        {canUpdate && canDelete && <DropdownMenuSeparator />}
+                            </Button>
+                          ) : undefined
+                        }
+                        showMenu={canDelete}
+                      >
                         {canDelete && (
                           <DropdownMenuGroup>
                             <DropdownMenuItem variant="destructive" onClick={() => onDelete(btn)}>
@@ -360,7 +373,9 @@ export function MenuDetailWorkspace({
                   </TableHead>
                   <TableHead className={cn(STICKY_HEAD_CLASS, 'w-24 px-4')}>{t('crud.status')}</TableHead>
                   <TableHead className={cn(STICKY_HEAD_CLASS, 'w-20 px-4 text-right')}>{t('crud.sort')}</TableHead>
-                  <TableHead className={cn(STICKY_HEAD_CLASS, 'w-24 px-4 text-center')}>{t('crud.actions')}</TableHead>
+                  <TableHead pinned="end" className={cn(STICKY_HEAD_CLASS, 'w-24 px-4 text-center')}>
+                    {t('crud.actions')}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -409,23 +424,30 @@ export function MenuDetailWorkspace({
                         <StatusCell status={child.status} />
                       </TableCell>
                       <TableCell className="px-4 text-right tabular-nums">{child.sort}</TableCell>
-                      <TableCell className="px-4 text-center">
-                        <RowActionsMenu showMenu={canUpdate || !isButtonChild || canDelete}>
-                          {(canUpdate || !isButtonChild) && (
+                      <TableCell pinned="end" className="px-4 text-center">
+                        <RowActionsMenu
+                          primary={
+                            canUpdate ? (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('crud.edit')}
+                                title={t('crud.edit')}
+                                onClick={() => onEdit(child)}
+                              >
+                                <PenLine />
+                              </Button>
+                            ) : undefined
+                          }
+                          showMenu={!isButtonChild || canDelete}
+                        >
+                          {!isButtonChild && (
                             <DropdownMenuGroup>
-                              {canUpdate && (
-                                <DropdownMenuItem onClick={() => onEdit(child)}>
-                                  <PenLine />
-                                  {t('crud.edit')}
-                                </DropdownMenuItem>
-                              )}
-                              {!isButtonChild && (
-                                <DropdownMenuItem onClick={() => onSelectNode(child.id)}>
-                                  <ArrowRight />
-                                  {t('menu.enterChildren')}
-                                </DropdownMenuItem>
-                              )}
-                              {canCreate && child.type !== MENU_TYPE.BUTTON && (
+                              <DropdownMenuItem onClick={() => onSelectNode(child.id)}>
+                                <ArrowRight />
+                                {t('menu.enterChildren')}
+                              </DropdownMenuItem>
+                              {canCreate && (
                                 <DropdownMenuItem onClick={() => onCreateChildMenu(child)}>
                                   <Plus />
                                   {t('crud.addChild')}
@@ -441,7 +463,7 @@ export function MenuDetailWorkspace({
                           )}
                           {canDelete && (
                             <>
-                              {(canUpdate || !isButtonChild) && <DropdownMenuSeparator />}
+                              {!isButtonChild && <DropdownMenuSeparator />}
                               <DropdownMenuGroup>
                                 <DropdownMenuItem variant="destructive" onClick={() => onDelete(child)}>
                                   <Trash2 />
@@ -460,6 +482,8 @@ export function MenuDetailWorkspace({
           )}
         </div>
       </Card>
+
+      {dataResource && <DataRulePanel resource={dataResource} />}
     </div>
   )
 }

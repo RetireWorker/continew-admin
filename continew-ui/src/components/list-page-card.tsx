@@ -55,7 +55,10 @@ export function ListPageCard({
         <div className="flex min-w-0 flex-col gap-4">
           <div
             ref={fullscreen.fullscreenRef}
-            className={cn('flex min-w-0 flex-1 flex-col gap-4', fullscreen.isFullscreen && 'bg-background')}
+            className={cn(
+              'flex min-w-0 flex-1 flex-col gap-4',
+              fullscreen.isFullscreen && 'bg-background [--table-surface:var(--background)]'
+            )}
           >
             <ListFilterRow filters={filters} actions={actions} />
 
