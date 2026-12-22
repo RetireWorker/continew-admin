@@ -98,6 +98,13 @@
                 <version>${revision}</version>
             </dependency>
 
+            <!-- ETL 插件（基于 SeaTunnel Engine） -->
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>continew-plugin-etl</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
             <!-- REST Assured（L3 API 黑盒测试 HTTP 客户端，continew-server 以 test scope 引入） -->
             <!-- 版本暂由本项目管理，待 Starter 统一管理后移除 -->
             <dependency>
