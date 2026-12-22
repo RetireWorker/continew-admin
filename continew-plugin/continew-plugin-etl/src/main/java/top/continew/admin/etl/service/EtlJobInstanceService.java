@@ -29,8 +29,8 @@ import java.util.List;
 /**
  * ETL 任务实例业务接口
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlJobInstanceService {
 

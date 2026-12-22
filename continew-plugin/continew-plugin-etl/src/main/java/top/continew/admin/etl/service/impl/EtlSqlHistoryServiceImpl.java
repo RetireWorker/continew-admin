@@ -27,8 +27,8 @@ import top.continew.admin.etl.service.EtlSqlHistoryService;
 /**
  * ETL SQL 执行历史业务实现
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Service
 public class EtlSqlHistoryServiceImpl extends

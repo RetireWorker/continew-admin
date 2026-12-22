@@ -30,8 +30,8 @@ import java.time.LocalDateTime;
  * 用于连接器管理页表格化浏览：连接器目录 + 规则缓存状态（参数数量、版本标识、缓存过期时间）。
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 连接器信息响应参数")

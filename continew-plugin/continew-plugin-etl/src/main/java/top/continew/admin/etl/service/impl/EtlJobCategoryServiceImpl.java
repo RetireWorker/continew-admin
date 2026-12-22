@@ -29,8 +29,8 @@ import top.continew.admin.etl.service.EtlJobCategoryService;
 /**
  * ETL 任务分类业务实现
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Service
 @ConditionalOnEnabledEtl

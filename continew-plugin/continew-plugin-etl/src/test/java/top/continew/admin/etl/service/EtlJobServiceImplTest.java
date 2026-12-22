@@ -73,8 +73,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 覆盖并发去重、状态机入口（PENDING_SUBMIT/SUBMITTING/RUNNING/FAILED）与提交结果判定。
  * </p>
  *
- * @author continew
- * @since 2026/11/21
+ * @author wyf
+ * @since 5.0.0
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

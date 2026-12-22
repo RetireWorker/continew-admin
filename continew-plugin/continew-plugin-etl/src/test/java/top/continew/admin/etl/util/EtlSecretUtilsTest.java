@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * ETL 配置密码脱敏与注入工具测试
  *
- * @author continew
+ * @author wyf
  * @since 5.0.0
  */
 class EtlSecretUtilsTest {

@@ -26,8 +26,8 @@ import top.continew.starter.data.service.IService;
 /**
  * ETL 任务分类业务接口
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlJobCategoryService extends
     BaseService<EtlJobCategoryResp, EtlJobCategoryResp, EtlJobCategoryQuery, EtlJobCategoryReq>,

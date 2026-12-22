@@ -77,8 +77,8 @@ import java.util.Map;
  * 定时调度通过 EtlScheduleBridgeService 复用 continew-plugin-schedule。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Service
 @Slf4j

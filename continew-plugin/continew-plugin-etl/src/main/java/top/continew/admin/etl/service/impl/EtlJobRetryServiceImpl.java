@@ -46,8 +46,8 @@ import java.util.List;
  * 新实例继承 runtimeRetryCount + 1，达到任务配置的重跑上限后不再重跑，转而告警。
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Service

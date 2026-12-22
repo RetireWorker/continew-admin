@@ -19,8 +19,8 @@ package top.continew.admin.etl.service;
 /**
  * ETL 实例状态轮询服务接口
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlInstanceStatusPollService {
 

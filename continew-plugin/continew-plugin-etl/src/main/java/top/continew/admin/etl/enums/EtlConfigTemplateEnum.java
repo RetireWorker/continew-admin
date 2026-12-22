@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
  * 预置常见的 SeaTunnel 配置模板，供前端选择后自动填充任务配置。
  * </p>
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Getter
 @RequiredArgsConstructor

@@ -42,7 +42,7 @@ import java.util.function.Function;
  * 脱敏结果不变。
  * </p>
  *
- * @author continew
+ * @author wyf
  * @since 5.0.0
  */
 public final class EtlSecretUtils {

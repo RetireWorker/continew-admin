@@ -43,8 +43,8 @@ import java.util.List;
  * 所有异常均在此层吞掉并记录日志，避免告警失败影响实例状态更新主流程。
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Service

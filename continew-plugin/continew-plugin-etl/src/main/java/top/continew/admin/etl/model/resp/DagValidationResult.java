@@ -31,8 +31,8 @@ import java.util.List;
  * 用于 {@code EtlDagController} 的校验接口返回，包含校验是否通过、错误列表和警告列表。
  * </p>
  *
- * @author continew
- * @since 2026/7/28
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "DAG 校验结果")

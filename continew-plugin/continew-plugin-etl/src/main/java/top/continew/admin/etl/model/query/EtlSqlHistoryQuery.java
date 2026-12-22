@@ -30,8 +30,8 @@ import java.util.List;
 /**
  * ETL SQL 执行历史查询条件
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL SQL 执行历史查询条件")
@@ -57,6 +57,6 @@ public class EtlSqlHistoryQuery implements Serializable {
      */
     @Schema(description = "创建时间", example = "2026-07-01 00:00:00,2026-07-05 23:59:59")
     @Query(type = QueryType.BETWEEN)
-    @Size(max = 2, message = "创建时间必须是一个范围")
+    @Size(max = 2, message = "{validation.etl.sqlHistory.createTime.range}")
     private List<LocalDateTime> createTime;
 }

@@ -25,8 +25,8 @@ import top.continew.admin.common.enums.DisEnableStatusEnum;
 /**
  * 配置模板响应参数
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

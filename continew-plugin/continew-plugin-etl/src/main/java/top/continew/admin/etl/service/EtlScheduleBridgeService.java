@@ -22,8 +22,8 @@ import top.continew.admin.etl.model.req.EtlJobScheduleReq;
 /**
  * ETL 调度桥接业务接口
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlScheduleBridgeService {
 

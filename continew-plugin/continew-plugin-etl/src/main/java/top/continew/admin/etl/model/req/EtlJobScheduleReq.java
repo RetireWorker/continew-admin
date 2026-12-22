@@ -27,8 +27,8 @@ import java.io.Serializable;
 /**
  * ETL 定时调度请求参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 定时调度请求参数")
@@ -38,10 +38,10 @@ public class EtlJobScheduleReq implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "Cron 表达式")
-    @NotBlank(message = "Cron 表达式不能为空")
+    @NotBlank(message = "{validation.etl.job.cron.required}")
     private String cron;
 
     @Schema(description = "调度描述")
-    @Length(max = 255, message = "调度描述长度不能超过 {max} 个字符")
+    @Length(max = 255, message = "{validation.etl.job.scheduleDescription.maxLength}")
     private String description;
 }

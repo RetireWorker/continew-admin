@@ -26,8 +26,8 @@ import java.io.Serial;
 /**
  * ETL SQL 执行历史响应参数
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -169,10 +169,11 @@ CREATE TABLE IF NOT EXISTS `etl_job_category` (
     `create_time` datetime     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_user` bigint(20)   DEFAULT NULL             COMMENT '修改人',
     `update_time` datetime     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
-    `deleted`       tinyint(1)   DEFAULT 0               COMMENT '逻辑删除',
+    `deleted`       bigint(20)   NOT NULL DEFAULT 0     COMMENT '是否已删除（0：否；id：是）',
     `tenant_id`   bigint(20)   DEFAULT 0               COMMENT '租户 ID',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_code_tenant` (`code`, `tenant_id`)
+    UNIQUE KEY `uk_code_tenant` (`code`, `tenant_id`, `deleted`),
+    INDEX `idx_deleted`(`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ETL 任务分类表';
 
 -- changeset etl:add-template-table context:plugin-etl
@@ -192,10 +193,11 @@ CREATE TABLE IF NOT EXISTS `etl_config_template` (
     `create_time`   datetime     DEFAULT CURRENT_TIMESTAMP,
     `update_user`   bigint(20)   DEFAULT NULL,
     `update_time`   datetime     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    `deleted`        tinyint(1)   DEFAULT 0,
+    `deleted`        bigint(20)   NOT NULL DEFAULT 0     COMMENT '是否已删除（0：否；id：是）',
     `tenant_id`     bigint(20)   DEFAULT 0,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_code_tenant` (`code`, `tenant_id`)
+    UNIQUE KEY `uk_code_tenant` (`code`, `tenant_id`, `deleted`),
+    INDEX `idx_deleted`(`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='ETL 配置模板表';
 
 -- changeset 小熊:3 context:plugin-etl

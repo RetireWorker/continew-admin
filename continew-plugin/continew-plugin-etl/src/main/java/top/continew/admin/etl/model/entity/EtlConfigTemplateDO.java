@@ -27,8 +27,8 @@ import java.io.Serial;
 /**
  * ETL 配置模板实体
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

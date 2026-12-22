@@ -28,8 +28,8 @@ import top.continew.starter.web.model.R;
  * <p>当 {@code continew.plugin.etl.enabled=false} 时激活，对所有 ETL 接口返回
  * 「ETL 插件未启用」提示，避免接口 404。</p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL 管理 API")
 @RestController

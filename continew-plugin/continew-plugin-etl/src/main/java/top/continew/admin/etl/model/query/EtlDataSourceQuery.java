@@ -29,8 +29,8 @@ import java.io.Serializable;
 /**
  * ETL 数据源查询条件
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 数据源查询条件")

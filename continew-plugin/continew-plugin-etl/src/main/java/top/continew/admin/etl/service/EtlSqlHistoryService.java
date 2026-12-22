@@ -25,8 +25,8 @@ import top.continew.starter.data.service.IService;
 /**
  * ETL SQL 执行历史业务接口
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlSqlHistoryService extends
     BaseService<EtlSqlHistoryResp, EtlSqlHistoryResp, EtlSqlHistoryQuery, EtlSqlHistoryResp>,

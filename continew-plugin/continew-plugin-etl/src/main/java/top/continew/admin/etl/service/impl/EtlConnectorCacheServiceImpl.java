@@ -44,8 +44,8 @@ import java.util.Map;
  * 每天凌晨 3 点定时清理过期记录。
  * </p>
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Service

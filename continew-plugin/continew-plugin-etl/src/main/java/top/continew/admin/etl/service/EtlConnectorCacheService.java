@@ -27,8 +27,8 @@ import java.util.List;
  * 提供连接器可选规则的缓存读写能力，减少对 SeaTunnel 引擎的重复调用。 缓存命中时直接返回库中 JSON，未命中或过期时回源引擎并写入缓存。
  * </p>
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlConnectorCacheService {
 

@@ -39,8 +39,8 @@ import java.util.Map;
  * 封装 SeaTunnel Engine REST API 的提交、查询、停止和连接器规则查询操作。 统一处理超时与 HTTP 错误，不向上层暴露引擎原始异常。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Component

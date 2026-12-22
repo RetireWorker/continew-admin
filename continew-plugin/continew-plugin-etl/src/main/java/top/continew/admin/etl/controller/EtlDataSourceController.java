@@ -46,8 +46,8 @@ import java.util.Map;
 /**
  * ETL 数据源管理 API
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL 数据源管理 API")
 @RestController

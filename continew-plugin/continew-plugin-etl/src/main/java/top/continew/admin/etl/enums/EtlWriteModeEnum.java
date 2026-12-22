@@ -25,8 +25,8 @@ import top.continew.starter.core.enums.BaseEnum;
  *
  * <p>定义数据写入目标端的方式，与读取方式（syncMode）解耦。</p>
  *
- * @author continew
- * @since 2026/7/31
+ * @author wyf
+ * @since 5.0.0
  */
 @Getter
 @RequiredArgsConstructor

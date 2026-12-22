@@ -30,8 +30,8 @@ import java.util.Map;
  * 当 SeaTunnel 引擎 /option-rules 接口不可用时，提供常见连接器的标准配置字段。
  * </p>
  *
- * @author continew
- * @since 2026/7/23
+ * @author wyf
+ * @since 5.0.0
  */
 public final class DefaultConnectorRules {
 

@@ -26,8 +26,8 @@ import java.io.Serializable;
 /**
  * 任务分类请求参数
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "任务分类请求参数")
@@ -37,14 +37,14 @@ public class EtlJobCategoryReq implements Serializable {
      * 分类名称
      */
     @Schema(description = "分类名称", example = "数据同步")
-    @NotBlank(message = "分类名称不能为空")
+    @NotBlank(message = "{validation.etl.category.name.required}")
     private String name;
 
     /**
      * 分类编码
      */
     @Schema(description = "分类编码", example = "data_sync")
-    @NotBlank(message = "分类编码不能为空")
+    @NotBlank(message = "{validation.etl.category.code.required}")
     private String code;
 
     /**

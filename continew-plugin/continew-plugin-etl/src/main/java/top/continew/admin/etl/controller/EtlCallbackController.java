@@ -49,8 +49,8 @@ import java.util.Map;
  * {@code X-ETL-Callback-Token}。未配置 token 时端点一律返回 403，不因未配置而放行。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Tag(name = "SeaTunnel 引擎回调 API")

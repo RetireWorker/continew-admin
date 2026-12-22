@@ -282,7 +282,7 @@ CREATE TABLE IF NOT EXISTS etl_job_category (
     create_time timestamp    DEFAULT CURRENT_TIMESTAMP,
     update_user bigint,
     update_time timestamp    DEFAULT CURRENT_TIMESTAMP,
-    deleted     int          DEFAULT 0,
+    deleted     bigint       NOT NULL DEFAULT 0,
     tenant_id   bigint       DEFAULT 0
 );
 COMMENT ON COLUMN etl_job_category.id IS '分类 ID';
@@ -295,10 +295,11 @@ COMMENT ON COLUMN etl_job_category.create_user IS '创建人';
 COMMENT ON COLUMN etl_job_category.create_time IS '创建时间';
 COMMENT ON COLUMN etl_job_category.update_user IS '修改人';
 COMMENT ON COLUMN etl_job_category.update_time IS '修改时间';
-COMMENT ON COLUMN etl_job_category.deleted IS '逻辑删除';
+COMMENT ON COLUMN etl_job_category.deleted IS '是否已删除（0：否；id：是）';
 COMMENT ON COLUMN etl_job_category.tenant_id IS '租户 ID';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_code_tenant ON etl_job_category(code, tenant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_etl_job_category_code ON etl_job_category(code, tenant_id, deleted);
+CREATE INDEX IF NOT EXISTS idx_deleted ON etl_job_category(deleted);
 COMMENT ON TABLE etl_job_category IS 'ETL 任务分类表';
 
 -- changeset etl:add-template-table context:plugin-etl
@@ -318,7 +319,7 @@ CREATE TABLE IF NOT EXISTS etl_config_template (
     create_time   timestamp    DEFAULT CURRENT_TIMESTAMP,
     update_user   bigint,
     update_time   timestamp    DEFAULT CURRENT_TIMESTAMP,
-    deleted       int          DEFAULT 0,
+    deleted       bigint       NOT NULL DEFAULT 0,
     tenant_id     bigint       DEFAULT 0
 );
 COMMENT ON COLUMN etl_config_template.id IS '模板 ID';
@@ -331,8 +332,10 @@ COMMENT ON COLUMN etl_config_template.config_json IS '模板配置 JSON（含占
 COMMENT ON COLUMN etl_config_template.placeholders IS '占位符说明 JSON';
 COMMENT ON COLUMN etl_config_template.sort IS '排序';
 COMMENT ON COLUMN etl_config_template.status IS '状态（1启用 0禁用）';
+COMMENT ON COLUMN etl_config_template.deleted IS '是否已删除（0：否；id：是）';
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_code_tenant ON etl_config_template(code, tenant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_etl_config_template_code ON etl_config_template(code, tenant_id, deleted);
+CREATE INDEX IF NOT EXISTS idx_deleted ON etl_config_template(deleted);
 COMMENT ON TABLE etl_config_template IS 'ETL 配置模板表';
 
 -- changeset 小熊:3 context:plugin-etl
@@ -537,6 +540,13 @@ COMMENT ON COLUMN etl_job.last_incremental_value IS '上次同步位点值（系
 -- comment ETL 任务表新增增量时间窗口字段，回退避免数据延迟遗漏
 ALTER TABLE etl_job ADD COLUMN IF NOT EXISTS incremental_window_seconds int DEFAULT 60;
 COMMENT ON COLUMN etl_job.incremental_window_seconds IS '增量同步时间窗口（秒），回退避免数据延迟遗漏';
+
+-- changeset etl:fix-sql-history-deleted-type context:plugin-etl
+-- comment 修正 etl_sql_history 表的 deleted 列类型为 bigint，与项目其他表保持一致
+ALTER TABLE etl_sql_history ALTER COLUMN deleted TYPE bigint;
+ALTER TABLE etl_sql_history ALTER COLUMN deleted SET NOT NULL;
+ALTER TABLE etl_sql_history ALTER COLUMN deleted SET DEFAULT 0;
+COMMENT ON COLUMN etl_sql_history.deleted IS '是否已删除（0：否；id：是）';
 
 -- changeset etl:truncate-sink-table context:plugin-etl
 -- comment ETL 任务表新增目标表数据处理模式字段，FULL/CUSTOM_SQL 模式用户可控制清空/追加/插入前清理

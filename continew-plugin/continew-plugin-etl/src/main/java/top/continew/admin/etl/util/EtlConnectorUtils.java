@@ -40,8 +40,8 @@ import java.util.Set;
  * </ul>
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 public final class EtlConnectorUtils {
 

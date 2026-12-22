@@ -22,8 +22,8 @@ import top.continew.starter.data.mapper.BaseMapper;
 /**
  * ETL 配置模板 Mapper
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlConfigTemplateMapper extends BaseMapper<EtlConfigTemplateDO> {
 }

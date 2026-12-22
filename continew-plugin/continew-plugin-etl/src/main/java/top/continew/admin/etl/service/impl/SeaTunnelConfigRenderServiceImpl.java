@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
 /**
  * SeaTunnel 配置渲染服务实现
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Service
