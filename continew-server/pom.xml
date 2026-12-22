@@ -47,6 +47,12 @@
             <artifactId>continew-plugin-goview</artifactId>
         </dependency>
 
+        <!-- ETL 插件 -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>continew-plugin-etl</artifactId>
+        </dependency>
+
         <!-- ContiNew Starter 链路追踪模块 -->
         <dependency>
             <groupId>top.continew.starter</groupId>

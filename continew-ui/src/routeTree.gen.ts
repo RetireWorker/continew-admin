@@ -21,6 +21,15 @@ import { Route as mainappDashboardSplatRouteImport } from './routes/(main)/(app)
 import { Route as mainappDashboardAnalysisRouteRouteImport } from './routes/(main)/(app)/dashboard/analysis/route'
 import { Route as mainappDashboardProfileRouteRouteImport } from './routes/(main)/(app)/dashboard/profile/route'
 import { Route as mainappDashboardWorkplaceRouteRouteImport } from './routes/(main)/(app)/dashboard/workplace/route'
+import { Route as mainappEtlCategoryRouteRouteImport } from './routes/(main)/(app)/etl/category/route'
+import { Route as mainappEtlConfigTemplateRouteRouteImport } from './routes/(main)/(app)/etl/config-template/route'
+import { Route as mainappEtlConnectorRouteRouteImport } from './routes/(main)/(app)/etl/connector/route'
+import { Route as mainappEtlDatasourceRouteRouteImport } from './routes/(main)/(app)/etl/datasource/route'
+import { Route as mainappEtlInstanceRouteRouteImport } from './routes/(main)/(app)/etl/instance/route'
+import { Route as mainappEtlJobRouteRouteImport } from './routes/(main)/(app)/etl/job/route'
+import { Route as mainappEtlMetadataRouteRouteImport } from './routes/(main)/(app)/etl/metadata/route'
+import { Route as mainappEtlSqlHistoryRouteRouteImport } from './routes/(main)/(app)/etl/sql-history/route'
+import { Route as mainappEtlStatisticsRouteRouteImport } from './routes/(main)/(app)/etl/statistics/route'
 import { Route as mainappMonitorLogRouteRouteImport } from './routes/(main)/(app)/monitor/log/route'
 import { Route as mainappMonitorOnlineRouteRouteImport } from './routes/(main)/(app)/monitor/online/route'
 import { Route as mainappOpenAppRouteRouteImport } from './routes/(main)/(app)/open/app/route'
@@ -104,6 +113,56 @@ const mainappDashboardWorkplaceRouteRoute =
   mainappDashboardWorkplaceRouteRouteImport.update({
     id: '/dashboard/workplace',
     path: '/dashboard/workplace',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappEtlCategoryRouteRoute = mainappEtlCategoryRouteRouteImport.update({
+  id: '/etl/category',
+  path: '/etl/category',
+  getParentRoute: () => mainappRouteRoute,
+} as any)
+const mainappEtlConfigTemplateRouteRoute =
+  mainappEtlConfigTemplateRouteRouteImport.update({
+    id: '/etl/config-template',
+    path: '/etl/config-template',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappEtlConnectorRouteRoute =
+  mainappEtlConnectorRouteRouteImport.update({
+    id: '/etl/connector',
+    path: '/etl/connector',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappEtlDatasourceRouteRoute =
+  mainappEtlDatasourceRouteRouteImport.update({
+    id: '/etl/datasource',
+    path: '/etl/datasource',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappEtlInstanceRouteRoute = mainappEtlInstanceRouteRouteImport.update({
+  id: '/etl/instance',
+  path: '/etl/instance',
+  getParentRoute: () => mainappRouteRoute,
+} as any)
+const mainappEtlJobRouteRoute = mainappEtlJobRouteRouteImport.update({
+  id: '/etl/job',
+  path: '/etl/job',
+  getParentRoute: () => mainappRouteRoute,
+} as any)
+const mainappEtlMetadataRouteRoute = mainappEtlMetadataRouteRouteImport.update({
+  id: '/etl/metadata',
+  path: '/etl/metadata',
+  getParentRoute: () => mainappRouteRoute,
+} as any)
+const mainappEtlSqlHistoryRouteRoute =
+  mainappEtlSqlHistoryRouteRouteImport.update({
+    id: '/etl/sql-history',
+    path: '/etl/sql-history',
+    getParentRoute: () => mainappRouteRoute,
+  } as any)
+const mainappEtlStatisticsRouteRoute =
+  mainappEtlStatisticsRouteRouteImport.update({
+    id: '/etl/statistics',
+    path: '/etl/statistics',
     getParentRoute: () => mainappRouteRoute,
   } as any)
 const mainappMonitorLogRouteRoute = mainappMonitorLogRouteRouteImport.update({
@@ -236,6 +295,15 @@ export interface FileRoutesByFullPath {
   '/dashboard/analysis': typeof mainappDashboardAnalysisRouteRoute
   '/dashboard/profile': typeof mainappDashboardProfileRouteRoute
   '/dashboard/workplace': typeof mainappDashboardWorkplaceRouteRoute
+  '/etl/category': typeof mainappEtlCategoryRouteRoute
+  '/etl/config-template': typeof mainappEtlConfigTemplateRouteRoute
+  '/etl/connector': typeof mainappEtlConnectorRouteRoute
+  '/etl/datasource': typeof mainappEtlDatasourceRouteRoute
+  '/etl/instance': typeof mainappEtlInstanceRouteRoute
+  '/etl/job': typeof mainappEtlJobRouteRoute
+  '/etl/metadata': typeof mainappEtlMetadataRouteRoute
+  '/etl/sql-history': typeof mainappEtlSqlHistoryRouteRoute
+  '/etl/statistics': typeof mainappEtlStatisticsRouteRoute
   '/monitor/log': typeof mainappMonitorLogRouteRoute
   '/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/open/app': typeof mainappOpenAppRouteRoute
@@ -271,6 +339,15 @@ export interface FileRoutesByTo {
   '/dashboard/analysis': typeof mainappDashboardAnalysisRouteRoute
   '/dashboard/profile': typeof mainappDashboardProfileRouteRoute
   '/dashboard/workplace': typeof mainappDashboardWorkplaceRouteRoute
+  '/etl/category': typeof mainappEtlCategoryRouteRoute
+  '/etl/config-template': typeof mainappEtlConfigTemplateRouteRoute
+  '/etl/connector': typeof mainappEtlConnectorRouteRoute
+  '/etl/datasource': typeof mainappEtlDatasourceRouteRoute
+  '/etl/instance': typeof mainappEtlInstanceRouteRoute
+  '/etl/job': typeof mainappEtlJobRouteRoute
+  '/etl/metadata': typeof mainappEtlMetadataRouteRoute
+  '/etl/sql-history': typeof mainappEtlSqlHistoryRouteRoute
+  '/etl/statistics': typeof mainappEtlStatisticsRouteRoute
   '/monitor/log': typeof mainappMonitorLogRouteRoute
   '/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/open/app': typeof mainappOpenAppRouteRoute
@@ -308,6 +385,15 @@ export interface FileRoutesById {
   '/(main)/(app)/dashboard/analysis': typeof mainappDashboardAnalysisRouteRoute
   '/(main)/(app)/dashboard/profile': typeof mainappDashboardProfileRouteRoute
   '/(main)/(app)/dashboard/workplace': typeof mainappDashboardWorkplaceRouteRoute
+  '/(main)/(app)/etl/category': typeof mainappEtlCategoryRouteRoute
+  '/(main)/(app)/etl/config-template': typeof mainappEtlConfigTemplateRouteRoute
+  '/(main)/(app)/etl/connector': typeof mainappEtlConnectorRouteRoute
+  '/(main)/(app)/etl/datasource': typeof mainappEtlDatasourceRouteRoute
+  '/(main)/(app)/etl/instance': typeof mainappEtlInstanceRouteRoute
+  '/(main)/(app)/etl/job': typeof mainappEtlJobRouteRoute
+  '/(main)/(app)/etl/metadata': typeof mainappEtlMetadataRouteRoute
+  '/(main)/(app)/etl/sql-history': typeof mainappEtlSqlHistoryRouteRoute
+  '/(main)/(app)/etl/statistics': typeof mainappEtlStatisticsRouteRoute
   '/(main)/(app)/monitor/log': typeof mainappMonitorLogRouteRoute
   '/(main)/(app)/monitor/online': typeof mainappMonitorOnlineRouteRoute
   '/(main)/(app)/open/app': typeof mainappOpenAppRouteRoute
@@ -345,6 +431,15 @@ export interface FileRouteTypes {
     | '/dashboard/analysis'
     | '/dashboard/profile'
     | '/dashboard/workplace'
+    | '/etl/category'
+    | '/etl/config-template'
+    | '/etl/connector'
+    | '/etl/datasource'
+    | '/etl/instance'
+    | '/etl/job'
+    | '/etl/metadata'
+    | '/etl/sql-history'
+    | '/etl/statistics'
     | '/monitor/log'
     | '/monitor/online'
     | '/open/app'
@@ -380,6 +475,15 @@ export interface FileRouteTypes {
     | '/dashboard/analysis'
     | '/dashboard/profile'
     | '/dashboard/workplace'
+    | '/etl/category'
+    | '/etl/config-template'
+    | '/etl/connector'
+    | '/etl/datasource'
+    | '/etl/instance'
+    | '/etl/job'
+    | '/etl/metadata'
+    | '/etl/sql-history'
+    | '/etl/statistics'
     | '/monitor/log'
     | '/monitor/online'
     | '/open/app'
@@ -416,6 +520,15 @@ export interface FileRouteTypes {
     | '/(main)/(app)/dashboard/analysis'
     | '/(main)/(app)/dashboard/profile'
     | '/(main)/(app)/dashboard/workplace'
+    | '/(main)/(app)/etl/category'
+    | '/(main)/(app)/etl/config-template'
+    | '/(main)/(app)/etl/connector'
+    | '/(main)/(app)/etl/datasource'
+    | '/(main)/(app)/etl/instance'
+    | '/(main)/(app)/etl/job'
+    | '/(main)/(app)/etl/metadata'
+    | '/(main)/(app)/etl/sql-history'
+    | '/(main)/(app)/etl/statistics'
     | '/(main)/(app)/monitor/log'
     | '/(main)/(app)/monitor/online'
     | '/(main)/(app)/open/app'
@@ -534,6 +647,69 @@ declare module '@tanstack/react-router' {
       path: '/dashboard/workplace'
       fullPath: '/dashboard/workplace'
       preLoaderRoute: typeof mainappDashboardWorkplaceRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/category': {
+      id: '/(main)/(app)/etl/category'
+      path: '/etl/category'
+      fullPath: '/etl/category'
+      preLoaderRoute: typeof mainappEtlCategoryRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/config-template': {
+      id: '/(main)/(app)/etl/config-template'
+      path: '/etl/config-template'
+      fullPath: '/etl/config-template'
+      preLoaderRoute: typeof mainappEtlConfigTemplateRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/connector': {
+      id: '/(main)/(app)/etl/connector'
+      path: '/etl/connector'
+      fullPath: '/etl/connector'
+      preLoaderRoute: typeof mainappEtlConnectorRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/datasource': {
+      id: '/(main)/(app)/etl/datasource'
+      path: '/etl/datasource'
+      fullPath: '/etl/datasource'
+      preLoaderRoute: typeof mainappEtlDatasourceRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/instance': {
+      id: '/(main)/(app)/etl/instance'
+      path: '/etl/instance'
+      fullPath: '/etl/instance'
+      preLoaderRoute: typeof mainappEtlInstanceRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/job': {
+      id: '/(main)/(app)/etl/job'
+      path: '/etl/job'
+      fullPath: '/etl/job'
+      preLoaderRoute: typeof mainappEtlJobRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/metadata': {
+      id: '/(main)/(app)/etl/metadata'
+      path: '/etl/metadata'
+      fullPath: '/etl/metadata'
+      preLoaderRoute: typeof mainappEtlMetadataRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/sql-history': {
+      id: '/(main)/(app)/etl/sql-history'
+      path: '/etl/sql-history'
+      fullPath: '/etl/sql-history'
+      preLoaderRoute: typeof mainappEtlSqlHistoryRouteRouteImport
+      parentRoute: typeof mainappRouteRoute
+    }
+    '/(main)/(app)/etl/statistics': {
+      id: '/(main)/(app)/etl/statistics'
+      path: '/etl/statistics'
+      fullPath: '/etl/statistics'
+      preLoaderRoute: typeof mainappEtlStatisticsRouteRouteImport
       parentRoute: typeof mainappRouteRoute
     }
     '/(main)/(app)/monitor/log': {
@@ -698,6 +874,15 @@ interface mainappRouteRouteChildren {
   mainappDashboardAnalysisRouteRoute: typeof mainappDashboardAnalysisRouteRoute
   mainappDashboardProfileRouteRoute: typeof mainappDashboardProfileRouteRoute
   mainappDashboardWorkplaceRouteRoute: typeof mainappDashboardWorkplaceRouteRoute
+  mainappEtlCategoryRouteRoute: typeof mainappEtlCategoryRouteRoute
+  mainappEtlConfigTemplateRouteRoute: typeof mainappEtlConfigTemplateRouteRoute
+  mainappEtlConnectorRouteRoute: typeof mainappEtlConnectorRouteRoute
+  mainappEtlDatasourceRouteRoute: typeof mainappEtlDatasourceRouteRoute
+  mainappEtlInstanceRouteRoute: typeof mainappEtlInstanceRouteRoute
+  mainappEtlJobRouteRoute: typeof mainappEtlJobRouteRoute
+  mainappEtlMetadataRouteRoute: typeof mainappEtlMetadataRouteRoute
+  mainappEtlSqlHistoryRouteRoute: typeof mainappEtlSqlHistoryRouteRoute
+  mainappEtlStatisticsRouteRoute: typeof mainappEtlStatisticsRouteRoute
   mainappMonitorLogRouteRoute: typeof mainappMonitorLogRouteRoute
   mainappMonitorOnlineRouteRoute: typeof mainappMonitorOnlineRouteRoute
   mainappOpenAppRouteRoute: typeof mainappOpenAppRouteRoute
@@ -729,6 +914,15 @@ const mainappRouteRouteChildren: mainappRouteRouteChildren = {
   mainappDashboardAnalysisRouteRoute: mainappDashboardAnalysisRouteRoute,
   mainappDashboardProfileRouteRoute: mainappDashboardProfileRouteRoute,
   mainappDashboardWorkplaceRouteRoute: mainappDashboardWorkplaceRouteRoute,
+  mainappEtlCategoryRouteRoute: mainappEtlCategoryRouteRoute,
+  mainappEtlConfigTemplateRouteRoute: mainappEtlConfigTemplateRouteRoute,
+  mainappEtlConnectorRouteRoute: mainappEtlConnectorRouteRoute,
+  mainappEtlDatasourceRouteRoute: mainappEtlDatasourceRouteRoute,
+  mainappEtlInstanceRouteRoute: mainappEtlInstanceRouteRoute,
+  mainappEtlJobRouteRoute: mainappEtlJobRouteRoute,
+  mainappEtlMetadataRouteRoute: mainappEtlMetadataRouteRoute,
+  mainappEtlSqlHistoryRouteRoute: mainappEtlSqlHistoryRouteRoute,
+  mainappEtlStatisticsRouteRoute: mainappEtlStatisticsRouteRoute,
   mainappMonitorLogRouteRoute: mainappMonitorLogRouteRoute,
   mainappMonitorOnlineRouteRoute: mainappMonitorOnlineRouteRoute,
   mainappOpenAppRouteRoute: mainappOpenAppRouteRoute,

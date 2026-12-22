@@ -1,0 +1,552 @@
+/*
+ * Copyright (c) 2022-present Charles7c Authors. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package top.continew.admin.etl.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import top.continew.admin.etl.config.EtlPluginProperties;
+import top.continew.admin.etl.enums.EtlDbTypeEnum;
+import top.continew.admin.etl.mapper.EtlDataSourceMapper;
+import top.continew.admin.etl.model.entity.EtlDataSourceDO;
+import top.continew.admin.etl.model.resp.DagValidationResult;
+import top.continew.admin.etl.service.impl.DagConfigRenderServiceImpl;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * DAG 配置渲染服务测试
+ *
+ * <p>
+ * 验证 DAG 画布 JSON 到 SeaTunnel 配置 JSON 的渲染逻辑：
+ * 拓扑排序、plugin_input/output 串联、数据源注入、CDC/UPSERT/TRUNCATE 特殊处理、校验规则。
+ * </p>
+ *
+ * @author wyf
+ * @since 5.0.0
+ */
+class DagConfigRenderServiceTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /**
+     * 构造 mock 数据源 Mapper，datasourceId=1 返回 MySQL 数据源
+     *
+     * @return mock 的 EtlDataSourceMapper
+     */
+    private EtlDataSourceMapper mockDataSourceMapper() {
+        EtlDataSourceMapper mapper = mock(EtlDataSourceMapper.class);
+        EtlDataSourceDO ds = new EtlDataSourceDO();
+        ds.setId(1L);
+        ds.setDbType(EtlDbTypeEnum.MYSQL);
+        ds.setHost("127.0.0.1");
+        ds.setPort(3306);
+        ds.setDatabaseName("test_db");
+        ds.setJdbcUrl("jdbc:mysql://127.0.0.1:3306/test_db");
+        ds.setUsername("root");
+        ds.setPassword("pwd123");
+        ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
+        when(mapper.selectById(anyLong())).thenReturn(ds);
+        return mapper;
+    }
+
+    /**
+     * 构造简单的单 Source -> 单 Sink DAG JSON
+     *
+     * @return DAG JSON 字符串
+     */
+    private String simpleDagJson() {
+        return """
+            {
+              "nodes": [
+                {
+                  "id": "src_1",
+                  "kind": "SOURCE",
+                  "pluginName": "Jdbc",
+                  "label": "源表",
+                  "config": { "query": "SELECT * FROM users" },
+                  "datasourceId": 1
+                },
+                {
+                  "id": "sink_1",
+                  "kind": "SINK",
+                  "pluginName": "Jdbc",
+                  "label": "目标表",
+                  "config": { "table": "users_sink" },
+                  "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+    }
+
+    /**
+     * 验证渲染时补齐 env 元数据和审计信息
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldRenderEnvAndMetadataWhenDagIsValid() throws Exception {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        Map<String, String> placeholders = new HashMap<>();
+        String rendered = service.render("JOB_DAG_TEST", 10L, 3, simpleDagJson(), placeholders);
+        JsonNode root = objectMapper.readTree(rendered);
+
+        assertEquals("JOB_DAG_TEST", root.path("env").path("job.name").asText());
+        assertEquals("BATCH", root.path("env").path("job.mode").asText());
+        assertEquals(10L, root.path("_continew").path("jobId").asLong());
+        assertEquals(3, root.path("_continew").path("versionNo").asInt());
+        assertEquals("DAG", root.path("_continew").path("editorMode").asText());
+    }
+
+    /**
+     * 验证 Source 和 Sink 节点正确串联 plugin_input/plugin_output
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldWirePluginInputOutputForSourceAndSink() throws Exception {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_DAG", 1L, 1, simpleDagJson(), new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        JsonNode source = root.path("source").get(0);
+        assertEquals("Jdbc", source.path("plugin_name").asText());
+        assertEquals("src_1_output", source.path("result_table_name").asText());
+
+        JsonNode sink = root.path("sink").get(0);
+        assertEquals("Jdbc", sink.path("plugin_name").asText());
+        assertEquals("src_1_output", sink.path("plugin_input")
+            .asText(), "sink 的 plugin_input 应指向 source 的 result_table_name");
+    }
+
+    /**
+     * 验证 Source/Sink 节点注入数据源连接信息（直接填值，不用占位符）
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldInjectDataSourceConnectionInfo() throws Exception {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_DAG", 1L, 1, simpleDagJson(), new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        // Source 注入 url/driver/username/password
+        JsonNode source = root.path("source").get(0);
+        assertEquals("jdbc:mysql://127.0.0.1:3306/test_db", source.path("url").asText());
+        assertEquals("com.mysql.cj.jdbc.Driver", source.path("driver").asText());
+        assertEquals("root", source.path("username").asText());
+        assertEquals("pwd123", source.path("password").asText());
+
+        // Sink 注入 url/driver/username/password/database/generate_sink_sql
+        JsonNode sink = root.path("sink").get(0);
+        assertEquals("jdbc:mysql://127.0.0.1:3306/test_db", sink.path("url").asText());
+        assertEquals("com.mysql.cj.jdbc.Driver", sink.path("driver").asText());
+        assertEquals("root", sink.path("username").asText());
+        assertEquals("pwd123", sink.path("password").asText());
+        assertEquals("test_db", sink.path("database").asText());
+        assertTrue(sink.path("generate_sink_sql").asBoolean(), "Sink 应自动设置 generate_sink_sql=true");
+        assertEquals("users_sink", sink.path("table").asText(), "Sink 的 table 应从 config 中保留");
+    }
+
+    /**
+     * 验证 Source -> Transform -> Sink 三节点链路正确串联
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldWireTransformChainInTopologicalOrder() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                },
+                {
+                  "id": "tf_1", "kind": "TRANSFORM", "pluginName": "FieldMapper",
+                  "config": { "field_mapper": { "id": "id", "name": "user_name" } }
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink" }, "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "tf_1" },
+                { "id": "e2", "source": "tf_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_CHAIN", 1L, 1, dagJson, new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        // Source -> Transform -> Sink 链路
+        JsonNode source = root.path("source").get(0);
+        JsonNode transform = root.path("transform").get(0);
+        JsonNode sink = root.path("sink").get(0);
+
+        assertEquals("src_1_output", source.path("result_table_name").asText());
+        assertEquals("src_1_output", transform.path("plugin_input")
+            .asText(), "transform 的 plugin_input 应指向 source 的 output");
+        assertEquals("tf_1_output", transform.path("result_table_name").asText());
+        assertEquals("tf_1_output", sink.path("plugin_input").asText(),
+            "sink 的 plugin_input 应指向 transform 的 output");
+    }
+
+    /**
+     * 验证 CDC Source 节点自动设置 job.mode=STREAMING 和 server-id
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldSetStreamingModeForCdcSource() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "MySQL-CDC",
+                  "config": { "table-names": ["test_db.users"] }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink" }, "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_CDC", 1L, 1, dagJson, new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        assertEquals("STREAMING", root.path("env").path("job.mode").asText(),
+            "CDC Source 应自动设置 job.mode=STREAMING");
+
+        JsonNode source = root.path("source").get(0);
+        assertEquals("MySQL-CDC", source.path("plugin_name").asText());
+        assertEquals("127.0.0.1", source.path("hostname").asText(),
+            "CDC Source 应使用 hostname 而非 url");
+        assertEquals(3306, source.path("port").asInt());
+        assertTrue(source.path("server-id").asLong() > 0, "CDC Source 应自动设置 server-id");
+        assertTrue(source.path("database-names").isArray(), "CDC Source 应自动填充 database-names");
+        assertEquals("test_db", source.path("database-names").get(0).asText());
+    }
+
+    /**
+     * 验证 SINK writeMode=UPSERT 自动加 primary_keys + enable_upsert
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldApplyUpsertWriteMode() throws Exception {
+        String dagJson =
+            """
+                {
+                  "nodes": [
+                    {
+                      "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                      "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                    },
+                    {
+                      "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                      "config": { "table": "users_sink", "writeMode": "UPSERT", "primary_keys": ["id"] },
+                      "datasourceId": 1
+                    }
+                  ],
+                  "edges": [
+                    { "id": "e1", "source": "src_1", "target": "sink_1" }
+                  ]
+                }
+                """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_UPSERT", 1L, 1, dagJson, new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        JsonNode sink = root.path("sink").get(0);
+        assertTrue(sink.path("enable_upsert").asBoolean(), "UPSERT 模式应设置 enable_upsert=true");
+        assertTrue(sink.path("primary_keys").isArray(), "UPSERT 模式应有 primary_keys 数组");
+        assertEquals("id", sink.path("primary_keys").get(0).asText());
+    }
+
+    /**
+     * 验证 SINK writeMode=TRUNCATE 自动加 data_save_mode=DROP_DATA
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldApplyTruncateWriteMode() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink", "writeMode": "TRUNCATE" },
+                  "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_TRUNCATE", 1L, 1, dagJson, new HashMap<>());
+        JsonNode root = objectMapper.readTree(rendered);
+
+        JsonNode sink = root.path("sink").get(0);
+        assertEquals("DROP_DATA", sink.path("data_save_mode").asText(),
+            "TRUNCATE 模式应设置 data_save_mode=DROP_DATA");
+    }
+
+    /**
+     * 验证 DAG 存在环时抛出异常
+     */
+    @Test
+    void shouldThrowWhenDagHasCycle() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT 1" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "t" }, "datasourceId": 1
+                },
+                {
+                  "id": "tf_1", "kind": "TRANSFORM", "pluginName": "Filter",
+                  "config": {}
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "tf_1" },
+                { "id": "e2", "source": "tf_1", "target": "sink_1" },
+                { "id": "e3", "source": "sink_1", "target": "tf_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        IllegalArgumentException ex = org.junit.jupiter.api.Assertions
+            .assertThrows(IllegalArgumentException.class, () -> service
+                .render("JOB_CYCLE", 1L, 1, dagJson, new HashMap<>()));
+        assertTrue(ex.getMessage().contains("环"), "异常信息应提示存在环");
+    }
+
+    /**
+     * 验证校验方法：合法 DAG 返回 valid=true
+     */
+    @Test
+    void shouldReturnValidWhenDagIsCorrect() {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(simpleDagJson());
+        assertTrue(result.isValid(), "合法 DAG 应返回 valid=true");
+        assertTrue(result.getErrors().isEmpty(), "合法 DAG 不应有错误");
+    }
+
+    /**
+     * 验证校验方法：缺少 SOURCE 节点返回错误
+     */
+    @Test
+    void shouldReturnErrorWhenNoSourceNode() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "t" }, "datasourceId": 1
+                }
+              ],
+              "edges": []
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(dagJson);
+        assertFalse(result.isValid());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("SOURCE")),
+            "缺少 SOURCE 节点应返回相应错误");
+    }
+
+    /**
+     * 验证校验方法：缺少 SINK 节点返回错误
+     */
+    @Test
+    void shouldReturnErrorWhenNoSinkNode() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT 1" }, "datasourceId": 1
+                }
+              ],
+              "edges": []
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(dagJson);
+        assertFalse(result.isValid());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("SINK")),
+            "缺少 SINK 节点应返回相应错误");
+    }
+
+    /**
+     * 验证校验方法：SINK 节点无入边返回错误
+     */
+    @Test
+    void shouldReturnErrorWhenSinkHasNoIncomingEdge() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT 1" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "t" }, "datasourceId": 1
+                }
+              ],
+              "edges": []
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(dagJson);
+        assertFalse(result.isValid());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("入边")), "SINK 无入边应返回相应错误");
+    }
+
+    /**
+     * 验证校验方法：DAG 存在环返回错误
+     */
+    @Test
+    void shouldReturnErrorWhenDagHasCycleInValidate() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": {}, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": {}, "datasourceId": 1
+                },
+                {
+                  "id": "tf_1", "kind": "TRANSFORM", "pluginName": "Filter",
+                  "config": {}
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "tf_1" },
+                { "id": "e2", "source": "tf_1", "target": "sink_1" },
+                { "id": "e3", "source": "sink_1", "target": "tf_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(dagJson);
+        assertFalse(result.isValid());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("环")), "存在环应返回相应错误");
+    }
+
+    /**
+     * 验证校验方法：JDBC 节点缺少 datasourceId 返回错误
+     */
+    @Test
+    void shouldReturnErrorWhenJdbcNodeMissingDatasourceId() {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT 1" }
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "t" }, "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        DagValidationResult result = service.validate(dagJson);
+        assertFalse(result.isValid());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("数据源")),
+            "JDBC 节点缺少 datasourceId 应返回相应错误");
+    }
+}
