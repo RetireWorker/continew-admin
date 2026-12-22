@@ -15,6 +15,8 @@ databaseChangeLog:
       file: db/changelog/mysql/i18n.sql
   - include:
       file: db/changelog/mysql/plugin/plugin_goview.sql
+  - include:
+      file: db/changelog/mysql/plugin/plugin_etl.sql
 # PostgreSQL
 #  - include:
 #      file: db/changelog/postgresql/main_table.sql
@@ -32,3 +34,5 @@ databaseChangeLog:
 #      file: db/changelog/postgresql/i18n.sql
 #  - include:
 #      file: db/changelog/postgresql/plugin/plugin_goview.sql
+#  - include:
+#      file: db/changelog/postgresql/plugin/plugin_etl.sql

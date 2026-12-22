@@ -278,3 +278,18 @@ snail-job:
   group: ${SCHEDULE_GROUP:continew-admin}
   # 接入组 token
   token: ${SCHEDULE_TOKEN}
+
+--- ### ETL 插件配置
+continew.plugin.etl:
+  # 是否启用
+  enabled: true
+  # SeaTunnel 引擎配置
+  engine:
+    # 引擎基础地址
+    base-url: ${SEA_TUNNEL_HOST:http://127.0.0.1:8888}
+    # 最大重试次数
+    max-retry: 1
+  # 引擎回调配置（预留能力，默认关闭：未配置 token 时 /etl/callback 一律返回 403）
+  callback:
+    # 回调鉴权 token，需与请求头 X-ETL-Callback-Token 一致；留空表示关闭回调端点（返回 403）
+    token: ${ETL_CALLBACK_TOKEN:}
