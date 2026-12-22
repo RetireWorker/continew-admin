@@ -66,8 +66,8 @@ import java.util.Set;
 /**
  * ETL 数据源业务实现
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Service
 @RequiredArgsConstructor
@@ -1190,11 +1190,14 @@ public class EtlDataSourceServiceImpl extends
         // 执行前先整体校验语句类型，避免危险语句位于脚本后段时前半段已产生副作用
         List<String> sqlTypes = validateSqlTypes(statements, allowDangerous);
         long startTime = System.currentTimeMillis();
+        // 与 executeQuery 一致，为批量执行的每条语句设置查询超时，避免失控 DDL/DML 长时间占用连接
+        int timeoutSeconds = resolveTimeoutSeconds();
         int totalAffected = 0;
         int executed = 0;
         List<String> messages = new ArrayList<>();
         try (Connection conn = getDataSourceConnection(dataSource);
             Statement stmt = conn.createStatement()) {
+            stmt.setQueryTimeout(timeoutSeconds);
             for (String singleSql : statements) {
                 int affected = stmt.executeUpdate(singleSql);
                 totalAffected += affected;

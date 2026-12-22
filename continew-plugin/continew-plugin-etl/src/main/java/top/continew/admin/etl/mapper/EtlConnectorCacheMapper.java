@@ -22,8 +22,8 @@ import top.continew.starter.data.mapper.BaseMapper;
 /**
  * ETL 连接器规则缓存 Mapper
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlConnectorCacheMapper extends BaseMapper<EtlConnectorCacheDO> {
 }

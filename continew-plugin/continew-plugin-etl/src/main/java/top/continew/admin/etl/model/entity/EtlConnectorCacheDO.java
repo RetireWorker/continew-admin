@@ -27,8 +27,8 @@ import java.time.LocalDateTime;
 /**
  * ETL 连接器规则缓存实体
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

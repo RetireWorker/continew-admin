@@ -41,8 +41,8 @@ import java.util.TreeMap;
 /**
  * ETL 同步统计 API
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL 同步统计 API")
 @RestController

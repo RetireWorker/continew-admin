@@ -37,8 +37,8 @@ import top.continew.admin.etl.service.EtlJobInstanceService;
  * 回调属于预留能力：未配置 token 时端点必须拒绝，token 不匹配返回 403，仅匹配时放行。
  * </p>
  *
- * @author continew
- * @since 2026/11/21
+ * @author wyf
+ * @since 5.0.0
  */
 class EtlCallbackControllerTest {
 

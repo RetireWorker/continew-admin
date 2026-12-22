@@ -23,8 +23,8 @@ import top.continew.starter.core.enums.BaseEnum;
 /**
  * ETL 任务状态枚举
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Getter
 @RequiredArgsConstructor

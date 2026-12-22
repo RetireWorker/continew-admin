@@ -38,8 +38,8 @@ import java.util.Map;
 /**
  * ETL 实例执行日志 API
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL 实例执行日志 API")
 @RestController

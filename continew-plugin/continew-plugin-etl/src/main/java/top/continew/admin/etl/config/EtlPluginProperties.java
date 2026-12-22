@@ -22,8 +22,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * ETL 插件配置属性
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @ConfigurationProperties(prefix = "continew.plugin.etl")

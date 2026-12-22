@@ -27,8 +27,8 @@ import java.lang.annotation.Target;
 /**
  * 是否启用 ETL 插件判断注解
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.METHOD})

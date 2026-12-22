@@ -28,8 +28,8 @@ import top.continew.admin.etl.annotation.ConditionalOnEnabledEtl;
 /**
  * ETL 插件自动配置
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Configuration
 @ConditionalOnEnabledEtl

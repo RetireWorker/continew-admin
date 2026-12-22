@@ -26,8 +26,8 @@ import top.continew.starter.core.enums.BaseEnum;
  * <p>定义数据从源端读取的方式。</p>
  * <p>CDC 模式不再作为同步模式选项，由源连接器类型（-CDC 后缀）自动推断。</p>
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Getter
 @RequiredArgsConstructor

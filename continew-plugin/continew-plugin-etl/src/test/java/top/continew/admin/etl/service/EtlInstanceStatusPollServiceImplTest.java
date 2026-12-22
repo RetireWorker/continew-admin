@@ -58,8 +58,8 @@ import java.util.Map;
  * 覆盖状态机闭合路径：STOPPING 的推进与超时兜底、运行中实例的失联兜底、终态映射。
  * </p>
  *
- * @author continew
- * @since 2026/11/21
+ * @author wyf
+ * @since 5.0.0
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

@@ -25,8 +25,8 @@ import java.util.Map;
 /**
  * SQL 查询结果
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "SQL 查询结果")

@@ -37,8 +37,8 @@ import top.continew.starter.extension.tenant.context.TenantContextHolder;
  * 执行器从 JobArgs 中解析 etlJobId，然后调用 EtlJobService.trigger() 执行任务。
  * </p>
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Component

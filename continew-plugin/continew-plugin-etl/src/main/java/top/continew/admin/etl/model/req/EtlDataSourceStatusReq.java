@@ -25,8 +25,8 @@ import java.io.Serializable;
 /**
  * 数据源状态变更请求
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "数据源状态变更请求")

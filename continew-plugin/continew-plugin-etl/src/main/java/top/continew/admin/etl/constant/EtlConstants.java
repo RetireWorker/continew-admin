@@ -19,8 +19,8 @@ package top.continew.admin.etl.constant;
 /**
  * ETL 常量
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public final class EtlConstants {
 

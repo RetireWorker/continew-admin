@@ -47,8 +47,8 @@ import java.util.Map;
  * </ol>
  * </p>
  *
- * @author continew
- * @since 2026/7/28
+ * @author wyf
+ * @since 5.0.0
  */
 public interface DagConfigRenderService {
 

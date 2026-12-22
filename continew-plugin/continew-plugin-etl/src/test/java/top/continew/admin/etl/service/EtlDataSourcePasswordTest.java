@@ -60,7 +60,7 @@ import java.util.Map;
 /**
  * ETL 数据源密码 RSA 加密传输测试
  *
- * @author continew
+ * @author wyf
  * @since 5.0.0
  */
 class EtlDataSourcePasswordTest {

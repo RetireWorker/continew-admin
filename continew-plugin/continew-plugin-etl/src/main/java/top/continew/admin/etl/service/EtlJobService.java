@@ -34,8 +34,8 @@ import java.util.Map;
 /**
  * ETL 任务业务接口
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlJobService
     extends BaseService<EtlJobResp, EtlJobResp, EtlJobQuery, EtlJobReq>, IService<EtlJobDO> {

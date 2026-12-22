@@ -31,8 +31,8 @@ import java.util.Map;
 /**
  * ETL 数据源业务接口
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlDataSourceService
     extends BaseService<EtlDataSourceResp, EtlDataSourceResp, EtlDataSourceQuery, EtlDataSourceReq>,

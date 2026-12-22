@@ -26,8 +26,8 @@ import java.io.Serializable;
 /**
  * 配置模板请求参数
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "配置模板请求参数")
@@ -37,14 +37,14 @@ public class EtlConfigTemplateReq implements Serializable {
      * 模板名称
      */
     @Schema(description = "模板名称", example = "MySQL 到 MySQL 全量同步")
-    @NotBlank(message = "模板名称不能为空")
+    @NotBlank(message = "{validation.etl.template.name.required}")
     private String name;
 
     /**
      * 模板编码
      */
     @Schema(description = "模板编码", example = "mysql_to_mysql")
-    @NotBlank(message = "模板编码不能为空")
+    @NotBlank(message = "{validation.etl.template.code.required}")
     private String code;
 
     /**
@@ -72,7 +72,7 @@ public class EtlConfigTemplateReq implements Serializable {
      * 模板配置 JSON（含 ${} 占位符）
      */
     @Schema(description = "模板配置 JSON")
-    @NotBlank(message = "模板配置不能为空")
+    @NotBlank(message = "{validation.etl.template.configJson.required}")
     private String configJson;
 
     /**

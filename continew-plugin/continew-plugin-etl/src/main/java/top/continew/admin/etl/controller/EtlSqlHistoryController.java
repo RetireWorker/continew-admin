@@ -30,8 +30,8 @@ import top.continew.starter.extension.crud.enums.Api;
 /**
  * ETL SQL 执行历史 API
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL SQL 执行历史 API")
 @RestController

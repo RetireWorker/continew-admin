@@ -24,15 +24,15 @@ import jakarta.validation.constraints.NotBlank;
 /**
  * SQL 执行请求
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "SQL 执行请求")
 public class SqlExecuteReq {
 
     @Schema(description = "SQL 内容")
-    @NotBlank(message = "SQL 不能为空")
+    @NotBlank(message = "{validation.etl.sql.required}")
     private String sql;
 
     @Schema(description = "是否允许执行 DROP/TRUNCATE 等危险语句（默认 false，即拒绝）")

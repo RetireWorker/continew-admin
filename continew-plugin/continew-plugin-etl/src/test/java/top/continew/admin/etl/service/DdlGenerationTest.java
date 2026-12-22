@@ -39,8 +39,8 @@ import java.util.List;
  * 验证从 Oracle/达梦到 MySQL/PostgreSQL 的标识符大小写和类型映射。
  * </p>
  *
- * @author continew
- * @since 2026/7/29
+ * @author wyf
+ * @since 5.0.0
  */
 class DdlGenerationTest {
 

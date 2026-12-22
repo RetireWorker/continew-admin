@@ -31,8 +31,8 @@ import java.io.Serial;
 /**
  * ETL 任务响应参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

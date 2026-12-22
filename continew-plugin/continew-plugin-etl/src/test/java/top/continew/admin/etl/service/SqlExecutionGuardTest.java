@@ -60,8 +60,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 列名解析越权防护、表名白名单校验。
  * </p>
  *
- * @author continew
- * @since 2026/11/21
+ * @author wyf
+ * @since 5.0.0
  */
 class SqlExecutionGuardTest {
 
@@ -146,6 +146,21 @@ class SqlExecutionGuardTest {
             assertEquals(2, executed.size(), "字符串内的分号不应产生额外语句");
             assertEquals("UPDATE t SET r='a;b'", executed.get(0));
             assertEquals("INSERT INTO t VALUES ('x;y')", executed.get(1));
+        }
+    }
+
+    /**
+     * 批量执行应与查询一致设置 Statement 查询超时，避免失控 DDL/DML 长时间占用连接
+     */
+    @Test
+    void testExecuteSqlAppliesQueryTimeout() throws Exception {
+        properties.getQuery().setTimeoutSeconds(15);
+        try (MockedStatic<DriverManager> driverManager = mockStatic(DriverManager.class)) {
+            List<String> executed = new ArrayList<>();
+            Statement stmt = mockStatement(driverManager, executed, null);
+            service.executeSql(DATASOURCE_ID, "UPDATE t SET a=1; INSERT INTO t VALUES (1)", false);
+            assertEquals(2, executed.size());
+            verify(stmt).setQueryTimeout(15);
         }
     }
 

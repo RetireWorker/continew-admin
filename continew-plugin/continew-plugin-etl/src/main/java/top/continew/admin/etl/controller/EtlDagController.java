@@ -51,8 +51,8 @@ import java.util.Map;
  * 与 {@link EtlJobController}（向导模式任务管理）独立共存。
  * </p>
  *
- * @author continew
- * @since 2026/7/28
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "ETL DAG 画布配置 API")
 @RestController

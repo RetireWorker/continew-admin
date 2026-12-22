@@ -44,8 +44,8 @@ import java.util.Map;
  * 拓扑排序、plugin_input/output 串联、数据源注入、CDC/UPSERT/TRUNCATE 特殊处理、校验规则。
  * </p>
  *
- * @author continew
- * @since 2026/7/28
+ * @author wyf
+ * @since 5.0.0
  */
 class DagConfigRenderServiceTest {
 

@@ -30,8 +30,8 @@ import java.io.Serializable;
 /**
  * ETL 数据源创建或修改请求参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 数据源创建或修改请求参数")
@@ -41,17 +41,17 @@ public class EtlDataSourceReq implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "数据源名称")
-    @NotBlank(message = "数据源名称不能为空")
-    @Length(max = 100, message = "数据源名称长度不能超过 {max} 个字符")
+    @NotBlank(message = "{validation.etl.datasource.name.required}")
+    @Length(max = 100, message = "{validation.etl.datasource.name.maxLength}")
     private String name;
 
     @Schema(description = "数据源编码")
-    @NotBlank(message = "数据源编码不能为空")
-    @Length(max = 64, message = "数据源编码长度不能超过 {max} 个字符")
+    @NotBlank(message = "{validation.etl.datasource.code.required}")
+    @Length(max = 64, message = "{validation.etl.datasource.code.maxLength}")
     private String code;
 
     @Schema(description = "数据库类型（JDBC 数据库类型或非 JDBC 连接器类型，如 kafka/file/http/elasticsearch/rabbitmq）")
-    @NotNull(message = "数据库类型不能为空")
+    @NotNull(message = "{validation.etl.datasource.dbType.required}")
     private EtlDbTypeEnum dbType;
 
     @Schema(description = "主机（JDBC 类型必填；非 JDBC 类型留空）")

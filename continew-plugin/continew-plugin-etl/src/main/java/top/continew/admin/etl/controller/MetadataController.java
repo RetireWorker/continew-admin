@@ -38,8 +38,8 @@ import java.util.Map;
 /**
  * 元数据浏览 API
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Tag(name = "元数据浏览 API")
 @RestController

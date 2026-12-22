@@ -32,8 +32,8 @@ import java.util.Collection;
  * 因此这里提供物理删除语句。为避免误删运行中实例，删除条件中强制限定终态状态。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlJobInstanceMapper extends BaseMapper<EtlJobInstanceDO> {
 

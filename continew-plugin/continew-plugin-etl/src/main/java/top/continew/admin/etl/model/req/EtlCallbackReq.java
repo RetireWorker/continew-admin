@@ -25,8 +25,8 @@ import java.io.Serializable;
 /**
  * SeaTunnel 引擎回调请求参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "SeaTunnel 引擎回调请求参数")

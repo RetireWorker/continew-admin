@@ -46,8 +46,8 @@ import java.util.List;
  * 通过复用 continew-plugin-schedule 的 JobService 实现 ETL 任务的定时调度。 当调度插件未启用时，桥接方法会抛出 IllegalStateException。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Service
 @Slf4j

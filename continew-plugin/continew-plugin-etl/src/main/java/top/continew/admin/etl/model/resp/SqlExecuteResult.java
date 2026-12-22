@@ -24,8 +24,8 @@ import java.util.List;
 /**
  * SQL 执行结果（DML/DDL）
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "SQL 执行结果")

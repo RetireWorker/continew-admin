@@ -25,8 +25,8 @@ import java.io.Serializable;
 /**
  * 任务分类查询参数
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "任务分类查询参数")

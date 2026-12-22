@@ -26,8 +26,8 @@ import java.io.Serializable;
 /**
  * ETL 任务发布请求参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 任务发布请求参数")
@@ -37,6 +37,6 @@ public class EtlJobPublishReq implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "发布说明")
-    @Length(max = 500, message = "发布说明长度不能超过 {max} 个字符")
+    @Length(max = 500, message = "{validation.etl.job.publishNote.maxLength}")
     private String publishNote;
 }

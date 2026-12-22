@@ -22,8 +22,8 @@ import top.continew.starter.data.mapper.BaseMapper;
 /**
  * ETL SQL 执行历史 Mapper
  *
- * @author continew
- * @since 2026/7/24
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlSqlHistoryMapper extends BaseMapper<EtlSqlHistoryDO> {
 }

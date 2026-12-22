@@ -57,8 +57,8 @@ import java.util.Map;
  * 同时提供连接器清单与规则缓存管理能力，供连接器管理页表格化浏览。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Slf4j
 @Tag(name = "ETL 连接器查询 API")

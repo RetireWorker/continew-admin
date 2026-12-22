@@ -29,8 +29,8 @@ import java.util.stream.Collectors;
 /**
  * ETL 插件 Liquibase 上下文配置
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Configuration(proxyBeanMethods = false)
 public class EtlLiquibaseConfiguration {

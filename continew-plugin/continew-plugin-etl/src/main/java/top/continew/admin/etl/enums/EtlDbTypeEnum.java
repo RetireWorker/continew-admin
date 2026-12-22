@@ -28,8 +28,8 @@ import top.continew.starter.core.enums.BaseEnum;
  * 不使用 host/port/jdbcUrl 等 JDBC 字段）。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Getter
 @RequiredArgsConstructor

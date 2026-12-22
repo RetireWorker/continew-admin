@@ -30,8 +30,8 @@ import java.io.Serializable;
 /**
  * ETL 任务查询条件
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 任务查询条件")

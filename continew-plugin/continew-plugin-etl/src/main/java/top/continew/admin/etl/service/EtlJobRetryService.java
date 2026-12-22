@@ -28,8 +28,8 @@ import top.continew.admin.etl.model.entity.EtlJobInstanceDO;
  * 重跑次数耗尽后再交由 {@link EtlAlertService} 告警。
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlJobRetryService {
 

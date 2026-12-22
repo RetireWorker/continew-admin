@@ -31,8 +31,8 @@ import java.util.Map;
  * syncMode 调整（truncate/upsert）、多表展开、占位符替换等步骤。
  * </p>
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 public interface SeaTunnelConfigRenderService {
 

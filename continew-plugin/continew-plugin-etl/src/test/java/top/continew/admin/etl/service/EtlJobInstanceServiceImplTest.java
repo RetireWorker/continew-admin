@@ -56,8 +56,8 @@ import java.util.Map;
  * 覆盖回调幂等与终态保护、未知状态拒绝、停止语义（STOPPING 不写 endTime）与引擎停止结果判断。
  * </p>
  *
- * @author continew
- * @since 2026/11/21
+ * @author wyf
+ * @since 5.0.0
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

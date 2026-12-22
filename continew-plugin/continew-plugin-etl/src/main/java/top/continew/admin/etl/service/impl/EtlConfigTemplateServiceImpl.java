@@ -34,8 +34,8 @@ import java.util.List;
 /**
  * ETL 配置模板业务实现
  *
- * @author continew
- * @since 2026/7/22
+ * @author wyf
+ * @since 5.0.0
  */
 @SuppressWarnings("checkstyle:LineLength")
 @Service

@@ -31,8 +31,8 @@ import java.io.Serializable;
 /**
  * ETL 任务创建或修改请求参数
  *
- * @author continew
- * @since 2026/7/21
+ * @author wyf
+ * @since 5.0.0
  */
 @Data
 @Schema(description = "ETL 任务创建或修改请求参数")
@@ -42,13 +42,13 @@ public class EtlJobReq implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "任务名称")
-    @NotBlank(message = "任务名称不能为空")
-    @Length(max = 100, message = "任务名称长度不能超过 {max} 个字符")
+    @NotBlank(message = "{validation.etl.job.name.required}")
+    @Length(max = 100, message = "{validation.etl.job.name.maxLength}")
     private String jobName;
 
     @Schema(description = "任务编码")
-    @NotBlank(message = "任务编码不能为空")
-    @Length(max = 64, message = "任务编码长度不能超过 {max} 个字符")
+    @NotBlank(message = "{validation.etl.job.code.required}")
+    @Length(max = 64, message = "{validation.etl.job.code.maxLength}")
     private String jobCode;
 
     /**
@@ -57,32 +57,32 @@ public class EtlJobReq implements Serializable {
     private Long categoryId;
 
     @Schema(description = "任务模式")
-    @NotNull(message = "任务模式不能为空")
+    @NotNull(message = "{validation.etl.job.mode.required}")
     private EtlJobModeEnum jobMode;
 
     @Schema(description = "同步模式（读取方式）：FULL/INCREMENTAL/CUSTOM_SQL")
     private EtlSyncModeEnum syncMode;
 
     @Schema(description = "源表名（整表同步/视图同步时使用）")
-    @Length(max = 128, message = "源表名长度不能超过 {max} 个字符")
+    @Length(max = 128, message = "{validation.etl.job.sourceTable.maxLength}")
     private String sourceTable;
 
     @Schema(description = "自定义 SQL（SQL同步/自定义SQL模式时使用）")
     private String sourceSql;
 
     @Schema(description = "目标表名")
-    @Length(max = 128, message = "目标表名长度不能超过 {max} 个字符")
+    @Length(max = 128, message = "{validation.etl.job.sinkTable.maxLength}")
     private String sinkTable;
 
     @Schema(description = "增量字段名（增量同步时使用）")
-    @Length(max = 64, message = "增量字段名长度不能超过 {max} 个字符")
+    @Length(max = 64, message = "{validation.etl.job.incrementalColumn.maxLength}")
     private String incrementalColumn;
 
     @Schema(description = "增量模式：TIMESTAMP/AUTO_INCREMENT")
     private String incrementalMode;
 
     @Schema(description = "增量起始值（用户指定首次同步起点，留空则按模式智能兜底）")
-    @Length(max = 100, message = "增量起始值长度不能超过 {max} 个字符")
+    @Length(max = 100, message = "{validation.etl.job.incrementalStartValue.maxLength}")
     private String incrementalStartValue;
 
     @Schema(description = "增量时间窗口（秒），回退避免数据延迟遗漏，默认 60")
@@ -143,7 +143,7 @@ public class EtlJobReq implements Serializable {
      * 目标表主键/唯一键（逗号分隔，用于 upsert 模式）
      */
     @Schema(description = "目标表主键/唯一键（逗号分隔，用于 upsert 模式）")
-    @Length(max = 200, message = "主键字段长度不能超过 {max} 个字符")
+    @Length(max = 200, message = "{validation.etl.job.sinkPrimaryKeys.maxLength}")
     private String sinkPrimaryKeys;
 
     /**

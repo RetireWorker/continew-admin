@@ -27,8 +27,8 @@ import top.continew.admin.etl.model.entity.EtlJobInstanceDO;
  * 解决任务失败后「零通知、只能靠人盯列表」的运维盲区。
  * </p>
  *
- * @author continew
- * @since 2026/9/14
+ * @author wyf
+ * @since 5.0.0
  */
 public interface EtlAlertService {
 
