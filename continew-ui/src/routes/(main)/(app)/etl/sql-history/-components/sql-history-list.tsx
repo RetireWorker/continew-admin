@@ -46,6 +46,7 @@ import {
 import type { PageResp } from '@/lib/api/types'
 import type { DataTableFeatures } from '@/lib/data-table-features'
 import { toDateTimeRangeQuery } from '@/lib/date-range'
+import { toIdValue } from '@/lib/etl/id'
 
 import { SqlHistoryDetailDrawer } from './sql-history-detail-drawer'
 import { SqlTypeBadge } from './sql-type-badge'
@@ -79,12 +80,12 @@ const COLUMN_LABELS: Record<string, string> = {
 
 /** SQL 执行历史（菜单 `/etl/sql-history`）；支持按数据源/类型/状态/时间筛选、详情与删除。 */
 export function EtlSqlHistoryList() {
-  const [datasourceId, setDatasourceId] = React.useState<number | undefined>(undefined)
+  const [datasourceId, setDatasourceId] = React.useState<string | undefined>(undefined)
   const [sqlType, setSqlType] = React.useState<string | undefined>(undefined)
   const [status, setStatus] = React.useState<number | undefined>(undefined)
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined)
-  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<number>>(new Set())
-  const [detailId, setDetailId] = React.useState<number | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<string>>(new Set())
+  const [detailId, setDetailId] = React.useState<string | null>(null)
   const [deleting, setDeleting] = React.useState<EtlSqlHistoryResp | null>(null)
   const [batchConfirmOpen, setBatchConfirmOpen] = React.useState(false)
   const { hasPermission } = usePermission()
@@ -126,7 +127,7 @@ export function EtlSqlHistoryList() {
     [datasourceId, sqlType, status, dateRange]
   )
 
-  const toggleRow = React.useCallback((id: number, checked: boolean) => {
+  const toggleRow = React.useCallback((id: string, checked: boolean) => {
     setSelectedIds(current => {
       const next = new Set(current)
       if (checked) next.add(id)
@@ -147,7 +148,7 @@ export function EtlSqlHistoryList() {
   }, [])
 
   const batchDeleteMutation = useMutation({
-    mutationFn: (ids: number[]) => Promise.all(ids.map(id => deleteEtlSqlHistory(id))),
+    mutationFn: (ids: string[]) => Promise.all(ids.map(id => deleteEtlSqlHistory(id))),
     onSuccess: () => {
       toast.add({ title: '批量删除成功', type: 'success' })
       setSelectedIds(new Set())
@@ -321,7 +322,7 @@ export function EtlSqlHistoryList() {
         options={datasourceItems}
         value={datasourceId === undefined ? 'all' : String(datasourceId)}
         onValueChange={value => {
-          setDatasourceId(!value || value === 'all' ? undefined : Number(value))
+          setDatasourceId(toIdValue(value === 'all' ? undefined : value))
           resetPage()
         }}
         className="w-full sm:w-44"

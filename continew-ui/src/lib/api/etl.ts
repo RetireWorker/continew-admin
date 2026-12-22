@@ -198,7 +198,8 @@ export const ETL_PERMISSIONS = {
 // ==================== 数据源 ====================
 
 export interface EtlDataSourceResp {
-  id: number
+  /** 雪花 ID 超出 JS 安全整数范围，后端以字符串下发，前端全程按字符串处理。 */
+  id: string
   name: string
   code: string
   dbType: EtlDbType
@@ -228,7 +229,7 @@ export type EtlDataSourcePageQuery = {
 }
 
 export interface EtlDataSourceReq {
-  id?: number
+  id?: string
   name: string
   code: string
   dbType: EtlDbType
@@ -256,7 +257,7 @@ export function listEtlDatasources(query: EtlDataSourcePageQuery, signal?: Abort
   return http.get<PageResp<EtlDataSourceResp>>('/etl/datasource', { query, signal })
 }
 
-export function getEtlDatasource(id: number) {
+export function getEtlDatasource(id: number | string) {
   return http.get<EtlDataSourceResp>(`/etl/datasource/${id}`)
 }
 
@@ -264,40 +265,40 @@ export function createEtlDatasource(body: EtlDataSourceReq) {
   return http.post<void>('/etl/datasource', body)
 }
 
-export function updateEtlDatasource(id: number, body: EtlDataSourceReq) {
+export function updateEtlDatasource(id: number | string, body: EtlDataSourceReq) {
   return http.put<void>(`/etl/datasource/${id}`, body)
 }
 
-export function deleteEtlDatasource(id: number) {
+export function deleteEtlDatasource(id: number | string) {
   return http.del<void>(`/etl/datasource/${id}`)
 }
 
-export function testEtlDatasource(id: number) {
+export function testEtlDatasource(id: number | string) {
   return http.post<EtlConnectionTestResult>(`/etl/datasource/${id}/test`)
 }
 
-export function updateEtlDatasourceStatus(id: number, status: DisEnableStatus) {
+export function updateEtlDatasourceStatus(id: number | string, status: DisEnableStatus) {
   return http.patch<void>(`/etl/datasource/${id}/status`, { status })
 }
 
 /** 复制数据源：后端生成同配置副本并给编码追加后缀。 */
-export function copyEtlDatasource(id: number) {
-  return http.post<number>(`/etl/datasource/${id}/copy`)
+export function copyEtlDatasource(id: number | string) {
+  return http.post<string>(`/etl/datasource/${id}/copy`)
 }
 
-export function batchDeleteEtlDatasources(ids: readonly number[]) {
+export function batchDeleteEtlDatasources(ids: readonly (number | string)[]) {
   return http.post<void>('/etl/datasource/batch/delete', ids)
 }
 
-export function listDatasourceTables(id: number, signal?: AbortSignal) {
+export function listDatasourceTables(id: number | string, signal?: AbortSignal) {
   return http.get<string[]>(`/etl/datasource/${id}/tables`, { signal })
 }
 
-export function listTableColumns(id: number, tableName: string, signal?: AbortSignal) {
+export function listTableColumns(id: number | string, tableName: string, signal?: AbortSignal) {
   return http.get<TableColumn[]>(`/etl/datasource/${id}/tables/${encodeURIComponent(tableName)}/columns`, { signal })
 }
 
-export function listTablePrimaryKeys(id: number, tableName: string) {
+export function listTablePrimaryKeys(id: number | string, tableName: string) {
   return http.get<string[]>(`/etl/datasource/${id}/tables/${encodeURIComponent(tableName)}/primary-keys`)
 }
 
@@ -359,7 +360,7 @@ export type TransformRuleItem =
 // ==================== 任务 ====================
 
 export interface EtlJobResp {
-  id: number | string
+  id: string
   jobName: string
   jobCode: string
   jobMode: EtlJobMode
@@ -374,8 +375,8 @@ export interface EtlJobResp {
   incrementalWindowSeconds?: number
   sourceType: string
   sinkType: string
-  sourceDatasourceId?: number
-  sinkDatasourceId?: number
+  sourceDatasourceId?: string
+  sinkDatasourceId?: string
   transformConfigJson?: string
   jobConfigJson: string
   dagJson?: string
@@ -395,7 +396,7 @@ export interface EtlJobResp {
   scheduleStatus: EtlScheduleStatus
   scheduleJobId?: number
   lastEngineJobId?: string
-  categoryId?: number
+  categoryId?: string
   categoryName?: string
   scheduleCron?: string
   remark?: string
@@ -413,19 +414,19 @@ export type EtlJobPageQuery = {
   jobMode?: EtlJobMode
   status?: EtlJobStatus
   scheduleStatus?: EtlScheduleStatus
-  categoryId?: number
+  categoryId?: string
 }
 
 export interface EtlJobReq {
-  id?: number | string
+  id?: string
   jobName: string
   jobCode: string
   jobMode: EtlJobMode
   syncMode?: EtlSyncMode
   sourceType: string
   sinkType: string
-  sourceDatasourceId?: number
-  sinkDatasourceId?: number
+  sourceDatasourceId?: string
+  sinkDatasourceId?: string
   sourceTable?: string
   sourceSql?: string
   sinkTable?: string
@@ -447,7 +448,7 @@ export interface EtlJobReq {
   writeMode?: EtlWriteMode
   retryCount?: number
   retryIntervalSeconds?: number
-  categoryId?: number
+  categoryId?: string
   remark?: string
 }
 
@@ -461,15 +462,15 @@ export interface EtlJobScheduleReq {
 }
 
 export interface EtlJobVersionItem {
-  id: number
+  id: string
   versionNo: number
   publishNote?: string
   publishedTime?: string
 }
 
 export interface EtlJobVersionDetail {
-  id: number
-  jobId: number
+  id: string
+  jobId: string
   versionNo: number
   configSnapshotJson?: string
   renderedConfigJson?: string
@@ -487,7 +488,7 @@ export function getEtlJob(id: string | number, signal?: AbortSignal) {
 }
 
 export function createEtlJob(body: EtlJobReq) {
-  return http.post<{ id: number | string }>('/etl/job', body)
+  return http.post<{ id: string }>('/etl/job', body)
 }
 
 export function updateEtlJob(id: string | number, body: EtlJobReq) {
@@ -591,9 +592,9 @@ export function previewEtlJobConfigByForm(body: EtlJobReq) {
 // ==================== 实例 ====================
 
 export interface EtlJobInstanceResp {
-  id: number
-  jobId: number | string
-  jobVersionId?: number
+  id: string
+  jobId: string
+  jobVersionId?: string
   engineJobId?: string
   jobName?: string
   jobCode?: string
@@ -620,7 +621,7 @@ export interface EtlJobInstanceResp {
 export type EtlJobInstancePageQuery = {
   page?: number
   size?: number
-  jobId?: number
+  jobId?: string
   status?: EtlInstanceStatus
   triggerType?: EtlTriggerType
   /** `YYYY-MM-DD HH:mm:ss` */
@@ -633,19 +634,19 @@ export function listEtlInstances(query: EtlJobInstancePageQuery, signal?: AbortS
   return http.get<PageResp<EtlJobInstanceResp>>('/etl/job-instance', { query, signal })
 }
 
-export function getEtlInstance(id: number) {
+export function getEtlInstance(id: number | string) {
   return http.get<EtlJobInstanceResp>(`/etl/job-instance/${id}`)
 }
 
-export function stopEtlInstance(id: number) {
+export function stopEtlInstance(id: number | string) {
   return http.post<EtlJobInstanceResp>(`/etl/job-instance/stop/${id}`)
 }
 
-export function rerunEtlInstance(id: number) {
+export function rerunEtlInstance(id: number | string) {
   return http.post<EtlJobInstanceResp>(`/etl/job-instance/rerun/${id}`)
 }
 
-export function batchDeleteEtlInstances(ids: readonly number[]) {
+export function batchDeleteEtlInstances(ids: readonly (number | string)[]) {
   return http.post<void>('/etl/job-instance/batch/delete', ids)
 }
 
@@ -665,15 +666,15 @@ export interface InstanceLog {
   retryCount?: number
 }
 
-export function getInstanceLogs(id: number) {
+export function getInstanceLogs(id: number | string) {
   return http.get<InstanceLog>(`/etl/job-instance/${id}/logs`)
 }
 
-export function getRealtimeInstanceLogs(id: number) {
+export function getRealtimeInstanceLogs(id: number | string) {
   return http.get<InstanceLog>(`/etl/job-instance/${id}/logs/realtime`)
 }
 
-export function getInstanceLogHistory(id: number, query?: { startTime?: string; endTime?: string }) {
+export function getInstanceLogHistory(id: number | string, query?: { startTime?: string; endTime?: string }) {
   return http.get<InstanceLog>(`/etl/job-instance/${id}/logs/history`, { query })
 }
 
@@ -823,7 +824,7 @@ export function getEngineOverview(signal?: AbortSignal) {
 // ==================== 任务分类 ====================
 
 export interface EtlJobCategoryResp {
-  id: number
+  id: string
   name: string
   code: string
   sort: number
@@ -841,7 +842,7 @@ export type EtlJobCategoryPageQuery = {
 }
 
 export interface EtlJobCategoryReq {
-  id?: number
+  id?: string
   name: string
   code: string
   sort?: number
@@ -853,7 +854,7 @@ export function listEtlJobCategories(query: EtlJobCategoryPageQuery, signal?: Ab
   return http.get<PageResp<EtlJobCategoryResp>>('/etl/job-category', { query, signal })
 }
 
-export function getEtlJobCategory(id: number) {
+export function getEtlJobCategory(id: number | string) {
   return http.get<EtlJobCategoryResp>(`/etl/job-category/${id}`)
 }
 
@@ -861,18 +862,18 @@ export function createEtlJobCategory(body: EtlJobCategoryReq) {
   return http.post<void>('/etl/job-category', body)
 }
 
-export function updateEtlJobCategory(id: number, body: EtlJobCategoryReq) {
+export function updateEtlJobCategory(id: number | string, body: EtlJobCategoryReq) {
   return http.put<void>(`/etl/job-category/${id}`, body)
 }
 
-export function deleteEtlJobCategory(id: number) {
+export function deleteEtlJobCategory(id: number | string) {
   return http.del<void>(`/etl/job-category/${id}`)
 }
 
 // ==================== 配置模板 ====================
 
 export interface EtlConfigTemplateResp {
-  id: number
+  id: string
   name: string
   code: string
   sourceType?: string
@@ -898,7 +899,7 @@ export type EtlConfigTemplatePageQuery = {
 }
 
 export interface EtlConfigTemplateReq {
-  id?: number
+  id?: string
   name: string
   code: string
   sourceType?: string
@@ -915,7 +916,7 @@ export function listEtlConfigTemplates(query: EtlConfigTemplatePageQuery, signal
   return http.get<PageResp<EtlConfigTemplateResp>>('/etl/config-template', { query, signal })
 }
 
-export function getEtlConfigTemplate(id: number) {
+export function getEtlConfigTemplate(id: number | string) {
   return http.get<EtlConfigTemplateResp>(`/etl/config-template/${id}`)
 }
 
@@ -923,11 +924,11 @@ export function createEtlConfigTemplate(body: EtlConfigTemplateReq) {
   return http.post<void>('/etl/config-template', body)
 }
 
-export function updateEtlConfigTemplate(id: number, body: EtlConfigTemplateReq) {
+export function updateEtlConfigTemplate(id: number | string, body: EtlConfigTemplateReq) {
   return http.put<void>(`/etl/config-template/${id}`, body)
 }
 
-export function deleteEtlConfigTemplate(id: number) {
+export function deleteEtlConfigTemplate(id: number | string) {
   return http.del<void>(`/etl/config-template/${id}`)
 }
 
@@ -946,25 +947,25 @@ export interface SqlExecuteResult {
 }
 
 /** 执行查询 SQL（SELECT）。 */
-export function executeSqlQuery(id: number, sql: string) {
+export function executeSqlQuery(id: number | string, sql: string) {
   return http.post<SqlQueryResult>(`/etl/datasource/${id}/query`, { sql })
 }
 
 /** 解析 SQL 列名，不拉数据行（字段映射用）。 */
-export function listSqlColumns(id: number, sql: string) {
+export function listSqlColumns(id: number | string, sql: string) {
   return http.post<string[]>(`/etl/datasource/${id}/sql-columns`, { sql })
 }
 
 /** 执行 DML/DDL。 */
-export function executeSql(id: number, sql: string) {
+export function executeSql(id: number | string, sql: string) {
   return http.post<SqlExecuteResult>(`/etl/datasource/${id}/execute-sql`, { sql })
 }
 
 // ==================== SQL 执行历史 ====================
 
 export interface EtlSqlHistoryResp {
-  id: number
-  datasourceId: number
+  id: string
+  datasourceId: string
   datasourceName: string
   sqlContent: string
   sqlType: string
@@ -980,7 +981,7 @@ export interface EtlSqlHistoryResp {
 export type EtlSqlHistoryPageQuery = {
   page?: number
   size?: number
-  datasourceId?: number
+  datasourceId?: string
   sqlType?: string
   status?: number
   /**
@@ -995,42 +996,42 @@ export function listEtlSqlHistory(query: EtlSqlHistoryPageQuery, signal?: AbortS
   return http.get<PageResp<EtlSqlHistoryResp>>('/etl/sql-history', { query, signal })
 }
 
-export function getEtlSqlHistory(id: number) {
+export function getEtlSqlHistory(id: number | string) {
   return http.get<EtlSqlHistoryResp>(`/etl/sql-history/${id}`)
 }
 
-export function deleteEtlSqlHistory(id: number) {
+export function deleteEtlSqlHistory(id: number | string) {
   return http.del<void>(`/etl/sql-history/${id}`)
 }
 
 // ==================== 元数据 ====================
 
-export function listMetadataTables(id: number, signal?: AbortSignal) {
+export function listMetadataTables(id: number | string, signal?: AbortSignal) {
   return http.get<string[]>(`/etl/metadata/${id}/tables`, { signal })
 }
 
-export function listMetadataColumns(id: number, tableName: string, signal?: AbortSignal) {
+export function listMetadataColumns(id: number | string, tableName: string, signal?: AbortSignal) {
   return http.get<TableColumn[]>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/columns`, { signal })
 }
 
 /** 生成 DDL；`targetDbType` 用于跨库类型映射。 */
-export function generateTableDdl(id: number, tableName: string, targetDbType?: string) {
+export function generateTableDdl(id: number | string, tableName: string, targetDbType?: string) {
   return http.get<string>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/ddl`, {
     query: targetDbType ? { targetDbType } : undefined
   })
 }
 
-export function executeTableDdl(id: number, tableName: string, targetDatasourceId: number) {
+export function executeTableDdl(id: number | string, tableName: string, targetDatasourceId: number | string) {
   return http.post<SqlExecuteResult>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/execute`, undefined, {
     query: { targetDsId: targetDatasourceId }
   })
 }
 
-export function truncateMetadataTable(id: number, tableName: string) {
+export function truncateMetadataTable(id: number | string, tableName: string) {
   return http.post<SqlExecuteResult>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/truncate`)
 }
 
-export function dropMetadataTable(id: number, tableName: string) {
+export function dropMetadataTable(id: number | string, tableName: string) {
   return http.del<SqlExecuteResult>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}`)
 }
 

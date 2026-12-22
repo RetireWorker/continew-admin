@@ -49,7 +49,7 @@ const CATEGORY_COLUMN_LABELS: Record<string, string> = {
 export function EtlCategoryList() {
   const [keyword, setKeyword] = React.useState('')
   const [status, setStatus] = React.useState<DisEnableStatus | undefined>(undefined)
-  const [formTarget, setFormTarget] = React.useState<{ id: number | null } | null>(null)
+  const [formTarget, setFormTarget] = React.useState<{ id: string | null } | null>(null)
   const [deleting, setDeleting] = React.useState<EtlJobCategoryResp | null>(null)
   const { hasPermission } = usePermission()
   const fullscreen = useFullscreenTransition()

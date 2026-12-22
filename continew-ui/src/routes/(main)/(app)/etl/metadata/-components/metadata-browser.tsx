@@ -39,6 +39,7 @@ import {
   type EtlDbType
 } from '@/lib/api/etl'
 import { buildPreviewSql, quoteIdentifier } from '@/lib/etl/sql'
+import { toIdValue } from '@/lib/etl/id'
 import { cn } from 'cn'
 
 import { DatasourceSelect, type DatasourceOption } from './datasource-select'
@@ -72,8 +73,8 @@ export function MetadataBrowser() {
   const canDrop = hasPermission(ETL_PERMISSIONS.metadataDrop)
   const canCreateTable = hasPermission(ETL_PERMISSIONS.metadataExecute)
 
-  const [currentDsId, setCurrentDsId] = React.useState<number>()
-  const [targetDsId, setTargetDsId] = React.useState<number>()
+  const [currentDsId, setCurrentDsId] = React.useState<string>()
+  const [targetDsId, setTargetDsId] = React.useState<string>()
   const [currentTable, setCurrentTable] = React.useState('')
   const [tableFilter, setTableFilter] = React.useState('')
   const [activeTab, setActiveTab] = React.useState<MetadataTab>('columns')
@@ -134,10 +135,10 @@ export function MetadataBrowser() {
     return tableList.filter(table => table.toLowerCase().includes(keyword))
   }, [tableList, tableFilter])
 
-  const dbTypeOf = (id: number | undefined) => datasources.find(item => item.id === id)?.dbType
+  const dbTypeOf = (id: string | undefined) => datasources.find(item => item.id === id)?.dbType
 
   const handleSourceChange = (value: string | undefined) => {
-    const nextId = value ? Number(value) : undefined
+    const nextId = toIdValue(value)
     setCurrentDsId(nextId)
     setCurrentTable('')
     setSqlText('')
@@ -145,7 +146,7 @@ export function MetadataBrowser() {
   }
 
   const handleTargetChange = (value: string | undefined) => {
-    const nextId = value ? Number(value) : undefined
+    const nextId = toIdValue(value)
     setTargetDsId(nextId)
     if (nextId) {
       setDdlTargetType(dbTypeOf(nextId))

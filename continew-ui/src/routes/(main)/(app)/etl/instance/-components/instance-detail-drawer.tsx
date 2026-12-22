@@ -35,25 +35,25 @@ const STATUS_TONE: Record<string, 'info' | 'success' | 'danger' | 'caution' | 'n
 }
 
 interface InstanceDetailDrawerProps {
-  readonly instanceId: number | null
+  readonly instanceId: string | null
   readonly open: boolean
   readonly onClose: () => void
-  readonly onViewJob: (jobId: number | string) => void
+  readonly onViewJob: (jobId: string) => void
 }
 
 /** 实例详情抽屉：基本信息、指标、原始响应与实时/执行日志。 */
 export function InstanceDetailDrawer({ instanceId, open, onClose, onViewJob }: InstanceDetailDrawerProps) {
   const detail = useQuery({
     queryKey: etlKeys.instanceDetail(instanceId),
-    queryFn: () => getEtlInstance(instanceId as number),
+    queryFn: () => getEtlInstance(instanceId as string),
     enabled: open && instanceId !== null
   })
 
   const running = detail.data ? ETL_RUNNING_INSTANCE_STATUSES.has(detail.data.status) : false
 
   const logs = useQuery({
-    queryKey: etlKeys.instanceLogs(instanceId ?? 0, running),
-    queryFn: () => (running ? getRealtimeInstanceLogs(instanceId as number) : getInstanceLogs(instanceId as number)),
+    queryKey: etlKeys.instanceLogs(instanceId ?? null, running),
+    queryFn: () => (running ? getRealtimeInstanceLogs(instanceId as string) : getInstanceLogs(instanceId as string)),
     enabled: open && instanceId !== null && detail.isSuccess,
     refetchInterval: running ? 3000 : false
   })

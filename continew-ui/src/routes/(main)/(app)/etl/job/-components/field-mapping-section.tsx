@@ -46,8 +46,8 @@ const COLUMN_STUB = (name: string): TableColumn => ({
 
 interface MappingEditorProps {
   readonly idPrefix: string
-  readonly sourceDatasourceId?: number
-  readonly sinkDatasourceId?: number
+  readonly sourceDatasourceId?: string
+  readonly sinkDatasourceId?: string
   readonly sourceTable?: string
   readonly sinkTable?: string
   readonly sourceSql?: string
@@ -85,7 +85,7 @@ function MappingEditor({
 
   const sinkColumns = useQuery({
     queryKey: etlKeys.metadataColumns(sinkDatasourceId ?? null, sinkTable ?? ''),
-    queryFn: () => listTableColumns(sinkDatasourceId as number, sinkTable as string),
+    queryFn: () => listTableColumns(sinkDatasourceId as string, sinkTable as string),
     enabled: sinkDatasourceId !== undefined && Boolean(sinkTable)
   })
 
@@ -271,8 +271,8 @@ function MappingEditor({
 }
 
 interface FieldMappingSectionProps {
-  readonly sourceDatasourceId?: number
-  readonly sinkDatasourceId?: number
+  readonly sourceDatasourceId?: string
+  readonly sinkDatasourceId?: string
   readonly sourceTable?: string
   readonly sinkTable?: string
   readonly sourceSql?: string

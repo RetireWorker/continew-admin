@@ -188,11 +188,11 @@ type FormErrors = Partial<
 
 interface EtlDatasourceFormDialogProps {
   /** 修改的数据源 ID；`null` 表示新增。 */
-  readonly datasourceId: number | null
+  readonly datasourceId: string | null
   readonly open: boolean
   readonly onClose: () => void
   /** 传入被复制数据源的 ID 时，表单以该数据为模板打开（新增语义）。 */
-  readonly copyFromId?: number | null
+  readonly copyFromId?: string | null
 }
 
 /** 新增/修改数据源；JDBC 库自动生成 URL 与驱动，密码 RSA 加密后提交。 */
@@ -205,7 +205,7 @@ export function EtlDatasourceFormDialog({ datasourceId, open, onClose, copyFromI
 
   const detail = useQuery({
     queryKey: etlKeys.datasourceDetail(sourceId),
-    queryFn: () => getEtlDatasource(sourceId as number),
+    queryFn: () => getEtlDatasource(sourceId as string),
     enabled: open && sourceId !== null
   })
 

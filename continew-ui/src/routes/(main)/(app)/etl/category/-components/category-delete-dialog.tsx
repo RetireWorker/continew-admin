@@ -6,7 +6,7 @@ interface EtlCategoryDeleteDialogProps {
   readonly category: EtlJobCategoryResp | null
   readonly open: boolean
   readonly onClose: () => void
-  readonly onDelete: (id: number) => Promise<unknown>
+  readonly onDelete: (id: string) => Promise<unknown>
 }
 
 /** 删除分类；被任务引用时后端会拒绝并把原因带回。 */

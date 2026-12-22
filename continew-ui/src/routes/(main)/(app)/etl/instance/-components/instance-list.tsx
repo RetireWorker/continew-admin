@@ -63,6 +63,7 @@ import {
 } from '@/lib/api/etl'
 import type { PageResp } from '@/lib/api/types'
 import type { DataTableFeatures } from '@/lib/data-table-features'
+import { toIdValue } from '@/lib/etl/id'
 
 import { InstanceDetailDrawer } from './instance-detail-drawer'
 import { JobDetailDrawer } from '../../job/-components/job-detail-drawer'
@@ -111,11 +112,11 @@ export function EtlInstanceList() {
   const [status, setStatus] = React.useState<EtlInstanceStatus | undefined>(undefined)
   const [triggerType, setTriggerType] = React.useState<EtlTriggerType | undefined>(undefined)
   const [dateRange, setDateRange] = React.useState<DateRange | undefined>(undefined)
-  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<number>>(new Set())
-  const [detailId, setDetailId] = React.useState<number | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<string>>(new Set())
+  const [detailId, setDetailId] = React.useState<string | null>(null)
   const [jobDetailId, setJobDetailId] = React.useState<string | number | null>(null)
   const [batchOpen, setBatchOpen] = React.useState(false)
-  const [deletingId, setDeletingId] = React.useState<number | null>(null)
+  const [deletingId, setDeletingId] = React.useState<string | null>(null)
   const [cleanupOpen, setCleanupOpen] = React.useState(false)
   const [retentionDays, setRetentionDays] = React.useState('30')
   const { hasPermission } = usePermission()
@@ -139,7 +140,7 @@ export function EtlInstanceList() {
       const params: EtlJobInstancePageQuery = {
         page: pagination.pageIndex + 1,
         size: pagination.pageSize,
-        jobId: jobId.trim() ? Number(jobId) : undefined,
+        jobId: toIdValue(jobId),
         status,
         triggerType,
         startTimeStart,
@@ -153,7 +154,7 @@ export function EtlInstanceList() {
     [jobId, status, triggerType, dateRange]
   )
 
-  const toggleRow = React.useCallback((id: number, checked: boolean) => {
+  const toggleRow = React.useCallback((id: string, checked: boolean) => {
     setSelectedIds(current => {
       const next = new Set(current)
       if (checked) next.add(id)
@@ -178,7 +179,7 @@ export function EtlInstanceList() {
   }, [queryClient])
 
   const stopMutation = useMutation({
-    mutationFn: (id: number) => stopEtlInstance(id),
+    mutationFn: (id: string) => stopEtlInstance(id),
     onSuccess: () => {
       toast.add({ title: '实例停止请求已发送', type: 'success' })
       refresh()
@@ -186,7 +187,7 @@ export function EtlInstanceList() {
   })
 
   const rerunMutation = useMutation({
-    mutationFn: (id: number) => rerunEtlInstance(id),
+    mutationFn: (id: string) => rerunEtlInstance(id),
     onSuccess: () => {
       toast.add({ title: '实例重跑已触发', type: 'success' })
       refresh()
@@ -204,7 +205,7 @@ export function EtlInstanceList() {
   })
 
   const deleteOne = useMutation({
-    mutationFn: (id: number) => batchDeleteEtlInstances([id]),
+    mutationFn: (id: string) => batchDeleteEtlInstances([id]),
     onSuccess: () => {
       toast.add({ title: '实例历史已删除', type: 'success' })
       setDeletingId(null)
