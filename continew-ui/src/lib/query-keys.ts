@@ -10,6 +10,14 @@ import type {
   GoviewProjectPageQuery
 } from '@/lib/api/goview'
 import type { JobQuery } from '@/lib/api/job'
+import type {
+  EtlConfigTemplatePageQuery,
+  EtlDataSourcePageQuery,
+  EtlJobCategoryPageQuery,
+  EtlJobInstancePageQuery,
+  EtlJobPageQuery,
+  EtlSqlHistoryPageQuery
+} from '@/lib/api/etl'
 import type { JobLogQuery } from '@/lib/api/job-log'
 import type { LogPageQuery } from '@/lib/api/log'
 import type { MessagePageQuery, UserNoticePageQuery } from '@/lib/api/message'
@@ -263,4 +271,64 @@ export const goviewKeys = {
   datasetList: (query?: GoviewDatasetPageQuery) => [...goviewKeys.datasetLists(), query] as const,
   categoriesRoot: () => [...goviewKeys.all, 'category'] as const,
   categoryTree: (bizType: GoviewCategoryBizType) => [...goviewKeys.categoriesRoot(), 'tree', bizType] as const
+}
+
+/** ETL 插件的查询键：列表、详情与按 ID 派生的子资源统一挂在一个前缀下。 */
+export const etlKeys = {
+  all: ['etl'] as const,
+  datasourceRoot: () => [...etlKeys.all, 'datasource'] as const,
+  datasourceLists: () => [...etlKeys.datasourceRoot(), 'list'] as const,
+  datasourceList: (query?: EtlDataSourcePageQuery) => [...etlKeys.datasourceLists(), query] as const,
+  /** 数据源下拉选项：全量一页，供各表单复用。 */
+  datasourceOptions: (status?: number) => [...etlKeys.datasourceRoot(), 'options', status ?? 'all'] as const,
+  datasourceDetails: () => [...etlKeys.datasourceRoot(), 'detail'] as const,
+  datasourceDetail: (id: number | null) => [...etlKeys.datasourceDetails(), id] as const,
+  jobRoot: () => [...etlKeys.all, 'job'] as const,
+  jobLists: () => [...etlKeys.jobRoot(), 'list'] as const,
+  jobList: (query?: EtlJobPageQuery) => [...etlKeys.jobLists(), query] as const,
+  jobDetails: () => [...etlKeys.jobRoot(), 'detail'] as const,
+  jobDetail: (id: string | number | null) => [...etlKeys.jobDetails(), id] as const,
+  jobVersionsRoot: (id: string | number | null) => [...etlKeys.jobRoot(), 'versions', id] as const,
+  jobVersions: (id: string | number | null) => [...etlKeys.jobVersionsRoot(id), 'list'] as const,
+  jobVersionDetail: (id: string | number | null, versionId: number | null) =>
+    [...etlKeys.jobVersionsRoot(id), 'detail', versionId] as const,
+  instanceRoot: () => [...etlKeys.all, 'instance'] as const,
+  instanceLists: () => [...etlKeys.instanceRoot(), 'list'] as const,
+  instanceList: (query?: EtlJobInstancePageQuery) => [...etlKeys.instanceLists(), query] as const,
+  instanceDetails: () => [...etlKeys.instanceRoot(), 'detail'] as const,
+  instanceDetail: (id: number | null) => [...etlKeys.instanceDetails(), id] as const,
+  instanceLogs: (id: number | null, realtime: boolean) =>
+    [...etlKeys.instanceRoot(), 'logs', id, realtime ? 'realtime' : 'tail'] as const,
+  categoryRoot: () => [...etlKeys.all, 'category'] as const,
+  categoryLists: () => [...etlKeys.categoryRoot(), 'list'] as const,
+  categoryList: (query?: EtlJobCategoryPageQuery) => [...etlKeys.categoryLists(), query] as const,
+  categoryOptions: () => [...etlKeys.categoryRoot(), 'options'] as const,
+  categoryDetails: () => [...etlKeys.categoryRoot(), 'detail'] as const,
+  categoryDetail: (id: number | null) => [...etlKeys.categoryDetails(), id] as const,
+  templateRoot: () => [...etlKeys.all, 'template'] as const,
+  templateLists: () => [...etlKeys.templateRoot(), 'list'] as const,
+  templateList: (query?: EtlConfigTemplatePageQuery) => [...etlKeys.templateLists(), query] as const,
+  templateOptions: () => [...etlKeys.templateRoot(), 'options'] as const,
+  templateDetails: () => [...etlKeys.templateRoot(), 'detail'] as const,
+  templateDetail: (id: number | null) => [...etlKeys.templateDetails(), id] as const,
+  connectorRoot: () => [...etlKeys.all, 'connector'] as const,
+  connectorList: () => [...etlKeys.connectorRoot(), 'list'] as const,
+  connectorRules: (pluginType: string, pluginName: string) =>
+    [...etlKeys.connectorRoot(), 'rules', pluginType, pluginName] as const,
+  connectorTypes: () => [...etlKeys.connectorRoot(), 'types'] as const,
+  statisticsRoot: () => [...etlKeys.all, 'statistics'] as const,
+  statisticsOverview: () => [...etlKeys.statisticsRoot(), 'overview'] as const,
+  statisticsTrend: () => [...etlKeys.statisticsRoot(), 'trend'] as const,
+  engineOverview: () => [...etlKeys.statisticsRoot(), 'engine'] as const,
+  sqlHistoryRoot: () => [...etlKeys.all, 'sql-history'] as const,
+  sqlHistoryLists: () => [...etlKeys.sqlHistoryRoot(), 'list'] as const,
+  sqlHistoryList: (query?: EtlSqlHistoryPageQuery) => [...etlKeys.sqlHistoryLists(), query] as const,
+  sqlHistoryDetails: () => [...etlKeys.sqlHistoryRoot(), 'detail'] as const,
+  sqlHistoryDetail: (id: number | null) => [...etlKeys.sqlHistoryDetails(), id] as const,
+  metadataRoot: () => [...etlKeys.all, 'metadata'] as const,
+  metadataTables: (datasourceId: number | null) => [...etlKeys.metadataRoot(), 'tables', datasourceId] as const,
+  metadataColumns: (datasourceId: number | null, tableName: string) =>
+    [...etlKeys.metadataRoot(), 'columns', datasourceId, tableName] as const,
+  metadataDdl: (datasourceId: number | null, tableName: string, targetDbType?: string) =>
+    [...etlKeys.metadataRoot(), 'ddl', datasourceId, tableName, targetDbType ?? 'source'] as const
 }
