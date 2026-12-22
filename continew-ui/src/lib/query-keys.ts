@@ -282,7 +282,7 @@ export const etlKeys = {
   /** 数据源下拉选项：全量一页，供各表单复用。 */
   datasourceOptions: (status?: number) => [...etlKeys.datasourceRoot(), 'options', status ?? 'all'] as const,
   datasourceDetails: () => [...etlKeys.datasourceRoot(), 'detail'] as const,
-  datasourceDetail: (id: number | null) => [...etlKeys.datasourceDetails(), id] as const,
+  datasourceDetail: (id: string | number | null) => [...etlKeys.datasourceDetails(), id] as const,
   jobRoot: () => [...etlKeys.all, 'job'] as const,
   jobLists: () => [...etlKeys.jobRoot(), 'list'] as const,
   jobList: (query?: EtlJobPageQuery) => [...etlKeys.jobLists(), query] as const,
@@ -290,27 +290,27 @@ export const etlKeys = {
   jobDetail: (id: string | number | null) => [...etlKeys.jobDetails(), id] as const,
   jobVersionsRoot: (id: string | number | null) => [...etlKeys.jobRoot(), 'versions', id] as const,
   jobVersions: (id: string | number | null) => [...etlKeys.jobVersionsRoot(id), 'list'] as const,
-  jobVersionDetail: (id: string | number | null, versionId: number | null) =>
+  jobVersionDetail: (id: string | number | null, versionId: string | number | null) =>
     [...etlKeys.jobVersionsRoot(id), 'detail', versionId] as const,
   instanceRoot: () => [...etlKeys.all, 'instance'] as const,
   instanceLists: () => [...etlKeys.instanceRoot(), 'list'] as const,
   instanceList: (query?: EtlJobInstancePageQuery) => [...etlKeys.instanceLists(), query] as const,
   instanceDetails: () => [...etlKeys.instanceRoot(), 'detail'] as const,
-  instanceDetail: (id: number | null) => [...etlKeys.instanceDetails(), id] as const,
-  instanceLogs: (id: number | null, realtime: boolean) =>
+  instanceDetail: (id: string | number | null) => [...etlKeys.instanceDetails(), id] as const,
+  instanceLogs: (id: string | number | null, realtime: boolean) =>
     [...etlKeys.instanceRoot(), 'logs', id, realtime ? 'realtime' : 'tail'] as const,
   categoryRoot: () => [...etlKeys.all, 'category'] as const,
   categoryLists: () => [...etlKeys.categoryRoot(), 'list'] as const,
   categoryList: (query?: EtlJobCategoryPageQuery) => [...etlKeys.categoryLists(), query] as const,
   categoryOptions: () => [...etlKeys.categoryRoot(), 'options'] as const,
   categoryDetails: () => [...etlKeys.categoryRoot(), 'detail'] as const,
-  categoryDetail: (id: number | null) => [...etlKeys.categoryDetails(), id] as const,
+  categoryDetail: (id: string | number | null) => [...etlKeys.categoryDetails(), id] as const,
   templateRoot: () => [...etlKeys.all, 'template'] as const,
   templateLists: () => [...etlKeys.templateRoot(), 'list'] as const,
   templateList: (query?: EtlConfigTemplatePageQuery) => [...etlKeys.templateLists(), query] as const,
   templateOptions: () => [...etlKeys.templateRoot(), 'options'] as const,
   templateDetails: () => [...etlKeys.templateRoot(), 'detail'] as const,
-  templateDetail: (id: number | null) => [...etlKeys.templateDetails(), id] as const,
+  templateDetail: (id: string | number | null) => [...etlKeys.templateDetails(), id] as const,
   connectorRoot: () => [...etlKeys.all, 'connector'] as const,
   connectorList: () => [...etlKeys.connectorRoot(), 'list'] as const,
   connectorRules: (pluginType: string, pluginName: string) =>
@@ -324,11 +324,12 @@ export const etlKeys = {
   sqlHistoryLists: () => [...etlKeys.sqlHistoryRoot(), 'list'] as const,
   sqlHistoryList: (query?: EtlSqlHistoryPageQuery) => [...etlKeys.sqlHistoryLists(), query] as const,
   sqlHistoryDetails: () => [...etlKeys.sqlHistoryRoot(), 'detail'] as const,
-  sqlHistoryDetail: (id: number | null) => [...etlKeys.sqlHistoryDetails(), id] as const,
+  sqlHistoryDetail: (id: string | number | null) => [...etlKeys.sqlHistoryDetails(), id] as const,
   metadataRoot: () => [...etlKeys.all, 'metadata'] as const,
-  metadataTables: (datasourceId: number | null) => [...etlKeys.metadataRoot(), 'tables', datasourceId] as const,
-  metadataColumns: (datasourceId: number | null, tableName: string) =>
+  metadataTables: (datasourceId: string | number | null) =>
+    [...etlKeys.metadataRoot(), 'tables', datasourceId] as const,
+  metadataColumns: (datasourceId: string | number | null, tableName: string) =>
     [...etlKeys.metadataRoot(), 'columns', datasourceId, tableName] as const,
-  metadataDdl: (datasourceId: number | null, tableName: string, targetDbType?: string) =>
+  metadataDdl: (datasourceId: string | number | null, tableName: string, targetDbType?: string) =>
     [...etlKeys.metadataRoot(), 'ddl', datasourceId, tableName, targetDbType ?? 'source'] as const
 }

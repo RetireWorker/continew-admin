@@ -24,7 +24,7 @@ import { isDdlStatement } from '@/lib/etl/sql'
 const RESULT_PAGE_SIZE = 50
 
 interface SqlConsolePanelProps {
-  readonly datasourceId: number | undefined
+  readonly datasourceId: string | undefined
   readonly sqlText: string
   readonly onSqlTextChange: (value: string) => void
   readonly canQuery: boolean

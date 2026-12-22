@@ -6,7 +6,7 @@ interface EtlConfigTemplateDeleteDialogProps {
   readonly template: EtlConfigTemplateResp | null
   readonly open: boolean
   readonly onClose: () => void
-  readonly onDelete: (id: number) => Promise<unknown>
+  readonly onDelete: (id: string) => Promise<unknown>
 }
 
 export function EtlConfigTemplateDeleteDialog({

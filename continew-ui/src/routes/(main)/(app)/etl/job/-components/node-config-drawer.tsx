@@ -22,6 +22,7 @@ import {
 } from '@/lib/api/etl'
 import { filterConnectorRules, isJdbcConnector, needsDatasource } from '@/lib/etl/connector'
 import { findDownstreamNode, findUpstreamNode, type DagGraph } from '@/lib/etl/dag'
+import { toIdValue } from '@/lib/etl/id'
 
 import { DynamicRuleForm } from './dynamic-rule-form'
 import { FieldMappingSection } from './field-mapping-section'
@@ -51,7 +52,7 @@ export function NodeConfigDrawer({ node, graph, open, onClose, onSave }: NodeCon
 
   const kind = String(form.kind ?? node?.type ?? '')
   const pluginName = String(form.pluginName ?? '')
-  const datasourceId = form.datasourceId as number | undefined
+  const datasourceId = form.datasourceId as string | undefined
 
   const datasources = useQuery({
     queryKey: etlKeys.datasourceOptions(),
@@ -65,7 +66,7 @@ export function NodeConfigDrawer({ node, graph, open, onClose, onSave }: NodeCon
 
   const tables = useQuery({
     queryKey: etlKeys.metadataTables(datasourceId ?? null),
-    queryFn: () => listDatasourceTables(datasourceId as number),
+    queryFn: () => listDatasourceTables(datasourceId as string),
     enabled: open && datasourceId !== undefined && (kind === 'SOURCE' || kind === 'SINK')
   })
   const tableItems = (tables.data ?? []).map(name => ({ value: name, label: name }))
@@ -119,9 +120,7 @@ export function NodeConfigDrawer({ node, graph, open, onClose, onSave }: NodeCon
                   <Select
                     items={datasourceItems}
                     value={datasourceId === undefined ? '' : String(datasourceId)}
-                    onValueChange={value =>
-                      patch({ datasourceId: value ? Number(value) : undefined, tableName: undefined })
-                    }
+                    onValueChange={value => patch({ datasourceId: toIdValue(value), tableName: undefined })}
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="选择数据源" />
@@ -421,8 +420,8 @@ function FieldMapperBody({
         源：{String(sourceData.label ?? '-')} · 目标：{String(sinkData.label ?? '-')}
       </p>
       <FieldMappingSection
-        sourceDatasourceId={sourceData.datasourceId as number | undefined}
-        sinkDatasourceId={sinkData.datasourceId as number | undefined}
+        sourceDatasourceId={sourceData.datasourceId as string | undefined}
+        sinkDatasourceId={sinkData.datasourceId as string | undefined}
         sourceTable={sourceData.readMode === 'SQL' ? undefined : String(sourceData.tableName ?? '')}
         sourceSql={sourceData.readMode === 'SQL' ? String(sourceData.customSql ?? '') : undefined}
         sinkTable={String(sinkData.tableName ?? '')}

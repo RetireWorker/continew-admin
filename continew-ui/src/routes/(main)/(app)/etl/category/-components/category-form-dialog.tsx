@@ -43,7 +43,7 @@ const EMPTY_FORM: FormValues = { name: '', code: '', sort: '1', status: 1, remar
 
 interface EtlCategoryFormDialogProps {
   /** 修改的分类 ID；`null` 表示新增。 */
-  readonly categoryId: number | null
+  readonly categoryId: string | null
   readonly open: boolean
   readonly onClose: () => void
 }
@@ -57,7 +57,7 @@ export function EtlCategoryFormDialog({ categoryId, open, onClose }: EtlCategory
 
   const detail = useQuery({
     queryKey: etlKeys.categoryDetail(categoryId),
-    queryFn: () => getEtlJobCategory(categoryId as number),
+    queryFn: () => getEtlJobCategory(categoryId as string),
     enabled: open && isEdit
   })
 

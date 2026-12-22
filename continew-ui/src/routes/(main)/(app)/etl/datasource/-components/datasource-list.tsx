@@ -79,12 +79,12 @@ export function EtlDatasourceList() {
   const [code, setCode] = React.useState('')
   const [dbType, setDbType] = React.useState<EtlDbType | undefined>(undefined)
   const [status, setStatus] = React.useState<DisEnableStatus | undefined>(undefined)
-  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<number>>(new Set())
-  const [formTarget, setFormTarget] = React.useState<{ id: number | null; copyFromId?: number | null } | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<string>>(new Set())
+  const [formTarget, setFormTarget] = React.useState<{ id: string | null; copyFromId?: string | null } | null>(null)
   const [deleting, setDeleting] = React.useState<EtlDataSourceResp | null>(null)
   const [batchConfirmOpen, setBatchConfirmOpen] = React.useState(false)
-  const [statusLoadingId, setStatusLoadingId] = React.useState<number | null>(null)
-  const [testingId, setTestingId] = React.useState<number | null>(null)
+  const [statusLoadingId, setStatusLoadingId] = React.useState<string | null>(null)
+  const [testingId, setTestingId] = React.useState<string | null>(null)
   const { hasPermission } = usePermission()
   const queryClient = useQueryClient()
   const fullscreen = useFullscreenTransition()
@@ -113,7 +113,7 @@ export function EtlDatasourceList() {
     [name, code, dbType, status]
   )
 
-  const toggleRow = React.useCallback((id: number, checked: boolean) => {
+  const toggleRow = React.useCallback((id: string, checked: boolean) => {
     setSelectedIds(current => {
       const next = new Set(current)
       if (checked) next.add(id)
@@ -147,7 +147,7 @@ export function EtlDatasourceList() {
   }, [])
 
   const copyMutation = useMutation({
-    mutationFn: (id: number) => copyEtlDatasource(id),
+    mutationFn: (id: string) => copyEtlDatasource(id),
     onSuccess: () => {
       toast.add({ title: '数据源复制成功', type: 'success' })
       void queryClient.invalidateQueries({ queryKey: etlKeys.datasourceLists() })
@@ -340,7 +340,7 @@ export function EtlDatasourceList() {
   pageRowsRef.current = query.data?.list ?? []
 
   const batchDeleteMutation = useMutation({
-    mutationFn: (ids: number[]) => batchDeleteEtlDatasources(ids),
+    mutationFn: (ids: string[]) => batchDeleteEtlDatasources(ids),
     onSuccess: () => {
       toast.add({ title: '批量删除成功', type: 'success' })
       setSelectedIds(new Set())

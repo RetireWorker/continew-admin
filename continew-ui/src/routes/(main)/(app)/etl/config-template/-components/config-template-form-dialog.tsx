@@ -95,7 +95,7 @@ const EMPTY_FORM: FormValues = {
 const ALL_VALUE = '__all__'
 
 interface EtlConfigTemplateFormDialogProps {
-  readonly templateId: number | null
+  readonly templateId: string | null
   readonly open: boolean
   readonly onClose: () => void
 }
@@ -109,7 +109,7 @@ export function EtlConfigTemplateFormDialog({ templateId, open, onClose }: EtlCo
 
   const detail = useQuery({
     queryKey: etlKeys.templateDetail(templateId),
-    queryFn: () => getEtlConfigTemplate(templateId as number),
+    queryFn: () => getEtlConfigTemplate(templateId as string),
     enabled: open && isEdit
   })
 

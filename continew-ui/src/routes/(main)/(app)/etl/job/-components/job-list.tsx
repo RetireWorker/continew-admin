@@ -54,6 +54,7 @@ import {
 } from '@/lib/api/etl'
 import type { PageResp } from '@/lib/api/types'
 import type { DataTableFeatures } from '@/lib/data-table-features'
+import { toIdValue } from '@/lib/etl/id'
 import { DeleteConfirmDialog } from '@/components/delete-confirm-dialog'
 import { useLastRecord } from '@/hooks/use-last-record'
 
@@ -86,7 +87,7 @@ const COLUMN_LABELS: Record<string, string> = {
 export function EtlJobList() {
   const [jobName, setJobName] = React.useState('')
   const [jobCode, setJobCode] = React.useState('')
-  const [categoryId, setCategoryId] = React.useState<number | undefined>(undefined)
+  const [categoryId, setCategoryId] = React.useState<string | undefined>(undefined)
   const [status, setStatus] = React.useState<EtlJobStatus | undefined>(undefined)
   const [selectedIds, setSelectedIds] = React.useState<ReadonlySet<string>>(new Set())
   const [wizardTarget, setWizardTarget] = React.useState<{ id: string | number | null } | null>(null)
@@ -542,7 +543,7 @@ export function EtlJobList() {
         options={categoryItems}
         value={categoryId === undefined ? 'all' : String(categoryId)}
         onValueChange={value => {
-          setCategoryId(!value || value === 'all' ? undefined : Number(value))
+          setCategoryId(toIdValue(value === 'all' ? undefined : value))
           resetPage()
         }}
         className="w-full sm:w-40"

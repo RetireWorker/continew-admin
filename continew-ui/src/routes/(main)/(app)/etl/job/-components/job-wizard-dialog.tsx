@@ -40,6 +40,7 @@ import {
   type EtlWriteMode
 } from '@/lib/api/etl'
 import { allowedDatasourceDbTypes, filterConnectorRules, isJdbcConnector } from '@/lib/etl/connector'
+import { toIdValue } from '@/lib/etl/id'
 
 import { DynamicRuleForm } from './dynamic-rule-form'
 import { FieldMappingSection } from './field-mapping-section'
@@ -67,14 +68,14 @@ interface TableMappingRow {
 interface JobFormState {
   jobName: string
   jobCode: string
-  categoryId?: number
+  categoryId?: string
   jobMode: EtlJobMode
   editorMode: 'WIZARD' | 'DAG'
   remark: string
   sourceType: string
   sinkType: string
-  sourceDatasourceId?: number
-  sinkDatasourceId?: number
+  sourceDatasourceId?: string
+  sinkDatasourceId?: string
   syncMode: EtlSyncMode
   writeMode: EtlWriteMode
   sourceTable: string
@@ -291,12 +292,12 @@ export function JobWizardDialog({ jobId, open, onClose, onOpenDesigner }: JobWiz
 
   const sourceTables = useQuery({
     queryKey: etlKeys.metadataTables(form.sourceDatasourceId ?? null),
-    queryFn: () => listDatasourceTables(form.sourceDatasourceId as number),
+    queryFn: () => listDatasourceTables(form.sourceDatasourceId as string),
     enabled: open && form.sourceDatasourceId !== undefined && jdbcSource
   })
   const sinkTables = useQuery({
     queryKey: etlKeys.metadataTables(form.sinkDatasourceId ?? null),
-    queryFn: () => listDatasourceTables(form.sinkDatasourceId as number),
+    queryFn: () => listDatasourceTables(form.sinkDatasourceId as string),
     enabled: open && form.sinkDatasourceId !== undefined && isJdbcConnector(form.sinkType)
   })
 
@@ -573,7 +574,7 @@ export function JobWizardDialog({ jobId, open, onClose, onOpenDesigner }: JobWiz
                   <Select
                     items={categoryItems}
                     value={form.categoryId === undefined ? '' : String(form.categoryId)}
-                    onValueChange={value => patch({ categoryId: value ? Number(value) : undefined })}
+                    onValueChange={value => patch({ categoryId: toIdValue(value) })}
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="选择任务分类" />
@@ -683,9 +684,7 @@ export function JobWizardDialog({ jobId, open, onClose, onOpenDesigner }: JobWiz
                     <Select
                       items={filterDatasources(form.sourceType)}
                       value={form.sourceDatasourceId === undefined ? '' : String(form.sourceDatasourceId)}
-                      onValueChange={value =>
-                        patch({ sourceDatasourceId: value ? Number(value) : undefined, sourceTable: '' })
-                      }
+                      onValueChange={value => patch({ sourceDatasourceId: toIdValue(value), sourceTable: '' })}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="选择源数据源" />
@@ -895,9 +894,7 @@ export function JobWizardDialog({ jobId, open, onClose, onOpenDesigner }: JobWiz
                     <Select
                       items={filterDatasources(form.sinkType)}
                       value={form.sinkDatasourceId === undefined ? '' : String(form.sinkDatasourceId)}
-                      onValueChange={value =>
-                        patch({ sinkDatasourceId: value ? Number(value) : undefined, sinkTable: '' })
-                      }
+                      onValueChange={value => patch({ sinkDatasourceId: toIdValue(value), sinkTable: '' })}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="选择目标数据源" />

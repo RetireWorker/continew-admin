@@ -11,7 +11,7 @@ import { etlKeys, getEtlSqlHistory, type EtlSqlHistoryResp } from '@/lib/api/etl
 import { SqlTypeBadge } from './sql-type-badge'
 
 interface SqlHistoryDetailDrawerProps {
-  readonly historyId: number | null
+  readonly historyId: string | null
   readonly open: boolean
   readonly onClose: () => void
 }
@@ -20,7 +20,7 @@ interface SqlHistoryDetailDrawerProps {
 export function SqlHistoryDetailDrawer({ historyId, open, onClose }: SqlHistoryDetailDrawerProps) {
   const detail = useQuery({
     queryKey: etlKeys.sqlHistoryDetail(historyId),
-    queryFn: () => getEtlSqlHistory(historyId as number),
+    queryFn: () => getEtlSqlHistory(historyId as string),
     enabled: open && historyId !== null
   })
 
