@@ -46,6 +46,9 @@ import top.continew.admin.etl.util.EtlConnectorUtils;
 import top.continew.admin.etl.util.EtlSecretUtils;
 import top.continew.starter.core.exception.BadRequestException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -109,6 +112,12 @@ public class EtlDataSourceServiceImpl extends
      * 扩展配置 JSON 解析与序列化
      */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    /**
+     * 主键约束名前缀与追加短哈希长度
+     */
+    private static final String PK_CONSTRAINT_PREFIX = "PK_";
+    private static final int PK_HASH_LENGTH = 8;
 
     /**
      * 新增前置处理：解密 RSA 密码，按数据源类型校验必填项，并规整非 JDBC 类型的 JDBC 专属字段
@@ -1473,9 +1482,11 @@ public class EtlDataSourceServiceImpl extends
             }
         }
 
-        // 主键约束（非 SQLServer 行内模式）
+        // 主键约束（非 SQLServer 行内模式），显式命名以便审计与后续维护
         if (!pkColumnNames.isEmpty() && EtlDbTypeEnum.SQLSERVER != dbType) {
-            sb.append("  PRIMARY KEY (");
+            sb.append("  CONSTRAINT ")
+                .append(buildPkConstraintName(tableName, dbType))
+                .append(" PRIMARY KEY (");
             for (int i = 0; i < pkColumnNames.size(); i++) {
                 if (i > 0) {
                     sb.append(", ");
@@ -1514,6 +1525,73 @@ public class EtlDataSourceServiceImpl extends
         }
 
         return sb.toString();
+    }
+
+    /**
+     * 生成表级主键约束名：PK_ + 表名，按目标库大小写与标识符规则清洗；
+     * 清洗导致原名变化或超出标识符长度上限时，追加基于原表名计算的短哈希避免撞名
+     *
+     * @param tableName 表名
+     * @param dbType    目标数据库类型
+     * @return 主键约束名
+     */
+    private String buildPkConstraintName(String tableName, EtlDbTypeEnum dbType) {
+        String baseTableName = StrUtil.isBlank(tableName) ? "TABLE" : tableName.trim();
+        // 非标识符字符统一替换为下划线，避免约束名出现需引号包裹的字符
+        String sanitizedTableName = baseTableName.replaceAll("[^A-Za-z0-9_$]", "_");
+        String candidate = PK_CONSTRAINT_PREFIX + sanitizedTableName;
+        if (dbType == EtlDbTypeEnum.ORACLE || dbType == EtlDbTypeEnum.DAMENG) {
+            candidate = candidate.toUpperCase();
+        } else if (dbType == EtlDbTypeEnum.MYSQL || dbType == EtlDbTypeEnum.POSTGRESQL
+            || dbType == EtlDbTypeEnum.KINGBASE || dbType == EtlDbTypeEnum.OPENGAUSS) {
+            candidate = candidate.toLowerCase();
+        }
+        int maxLength = maxIdentifierLength(dbType);
+        // 清洗改变了原始表名：`缴费流水表`/`退款流水表`、`my-table`/`my_table` 会把不同表名映射为同名候选
+        boolean sanitizedChanged = !sanitizedTableName.equals(baseTableName);
+        if (!sanitizedChanged && candidate.length() <= maxLength) {
+            return candidate;
+        }
+        // 短哈希基于原表名计算，长度不足上限时保留完整候选名，超长时截断后拼接哈希保证总长不超标
+        String suffix = "_" + shortHash(baseTableName);
+        int prefixLength = Math.min(candidate.length(), Math.max(0, maxLength - suffix.length()));
+        return candidate.substring(0, prefixLength) + suffix;
+    }
+
+    /**
+     * 目标库标识符最大长度
+     *
+     * @param dbType 目标数据库类型
+     * @return 最大长度
+     */
+    private static int maxIdentifierLength(EtlDbTypeEnum dbType) {
+        return switch (dbType) {
+            case ORACLE -> 30;
+            case MYSQL -> 64;
+            case POSTGRESQL, KINGBASE, OPENGAUSS -> 63;
+            default -> 128;
+        };
+    }
+
+    /**
+     * 计算原始名称的 SHA-256 短哈希（小写十六进制）
+     *
+     * @param value 原始名称
+     * @return 短哈希
+     */
+    private static String shortHash(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < digest.length && hex.length() < PK_HASH_LENGTH; i++) {
+                hex.append(Character.forDigit((digest[i] >> 4) & 0xF, 16))
+                    .append(Character.forDigit(digest[i] & 0xF, 16));
+            }
+            return hex.substring(0, Math.min(PK_HASH_LENGTH, hex.length()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 不可用", e);
+        }
     }
 
     /**
@@ -1618,7 +1696,7 @@ public class EtlDataSourceServiceImpl extends
             // 无小数位：精度<=10 -> INT，>10 -> BIGINT
             if (columnSize > 0 && columnSize <= 10) {
                 if (isOracleFamily) {
-                    return "NUMBER(" + columnSize + ")";
+                    return "NUMBER(" + columnSize + ",0)";
                 }
                 if (isPgFamily) {
                     return "INTEGER";
@@ -1627,13 +1705,13 @@ public class EtlDataSourceServiceImpl extends
             }
             if (columnSize > 10) {
                 if (isOracleFamily) {
-                    return "NUMBER(" + columnSize + ")";
+                    return "NUMBER(" + columnSize + ",0)";
                 }
                 return "BIGINT";
             }
-            // columnSize 为 0（如 NUMBER 无精度），目标库用 DECIMAL 兜底
+            // columnSize 为 0（如 NUMBER 无精度），目标库用 DECIMAL 兜底；Oracle/达梦不得输出裸 NUMBER
             if (isOracleFamily) {
-                return "NUMBER";
+                return "NUMBER(38,0)";
             }
             if (isPgFamily) {
                 return "NUMERIC(10,0)";
@@ -1714,16 +1792,16 @@ public class EtlDataSourceServiceImpl extends
         }
         // INTEGER / INT（MySQL 驱动可能返回 "INT UNSIGNED"/"INTEGER UNSIGNED"，用 contains 匹配）
         if (upper.contains("INTEGER") || (upper.contains("INT") && !upper.contains("BIGINT"))) {
-            return isOracleFamily ? "NUMBER(10)" : "INT";
+            return isOracleFamily ? "NUMBER(10,0)" : "INT";
         }
         // BIGINT（兼容 "BIGINT UNSIGNED"）
         if (upper.contains("BIGINT")) {
-            return isOracleFamily ? "NUMBER(19)" : "BIGINT";
+            return isOracleFamily ? "NUMBER(19,0)" : "BIGINT";
         }
         // BOOLEAN / BIT
         if (upper.equals("BOOLEAN") || upper.equals("BOOL")) {
             if (isOracleFamily) {
-                return "NUMBER(1)";
+                return "NUMBER(1,0)";
             }
             if (dbType == EtlDbTypeEnum.MYSQL) {
                 return "TINYINT(1)";
@@ -1735,7 +1813,7 @@ public class EtlDataSourceServiceImpl extends
         }
         if (upper.equals("BIT") && dbType != EtlDbTypeEnum.SQLSERVER) {
             if (isOracleFamily) {
-                return "NUMBER(1)";
+                return "NUMBER(1,0)";
             }
             if (dbType == EtlDbTypeEnum.MYSQL) {
                 return "TINYINT(1)";
@@ -1783,13 +1861,19 @@ public class EtlDataSourceServiceImpl extends
             if (dbType == EtlDbTypeEnum.SQLSERVER) {
                 return "DATETIME";
             }
+            if (isOracleFamily && decimalDigits > 0) {
+                // 达梦 TIMESTAMP 精度上限为 6，Oracle 支持 0-9
+                int fraction = dbType == EtlDbTypeEnum.DAMENG ? Math.min(decimalDigits, 6)
+                    : decimalDigits;
+                return "TIMESTAMP(" + fraction + ")";
+            }
             return "TIMESTAMP";
         }
         // TINYINT / SMALLINT
         // 注意：MySQL 驱动返回的 typeName 可能带 UNSIGNED/ZEROFILL 修饰（如 "TINYINT UNSIGNED"），用 contains 匹配
         if (upper.contains("TINYINT")) {
             if (isOracleFamily) {
-                return "NUMBER(3)";
+                return "NUMBER(3,0)";
             }
             if (dbType == EtlDbTypeEnum.POSTGRESQL || isPgFamily) {
                 return "SMALLINT";
@@ -1798,7 +1882,7 @@ public class EtlDataSourceServiceImpl extends
         }
         if (upper.contains("SMALLINT")) {
             if (isOracleFamily) {
-                return "NUMBER(5)";
+                return "NUMBER(5,0)";
             }
             return "SMALLINT";
         }
@@ -1873,16 +1957,16 @@ public class EtlDataSourceServiceImpl extends
     }
 
     /**
-     * 格式化字段默认值，按类型决定是否加单引号
+     * 格式化字段默认值，按类型决定是否加引号
      *
      * <p>
      * 处理规则：
      * <ul>
-     * <li>数值类型（INT/BIGINT/DECIMAL 等）：原样输出，不加引号</li>
+     * <li>数值类型（INT/BIGINT/DECIMAL 等）：原样输出，不加引号（驱动返回带引号形式时去外层引号）</li>
      * <li>布尔类型：原样输出（TRUE/FALSE/0/1）</li>
-     * <li>函数表达式（CURRENT_TIMESTAMP/NOW() 等）：原样输出，不加引号</li>
+     * <li>函数表达式（CURRENT_TIMESTAMP/NOW()/SYSDATE/SYSTIMESTAMP/LOCALTIMESTAMP 等）：原样输出，不加引号</li>
      * <li>字符串/日期时间类型：加单引号并转义内部单引号</li>
-     * <li>已带引号的默认值：去除可能重复的外层引号后重新加引号，保证格式一致</li>
+     * <li>已被单引号包裹的默认值（如 'SYSDATE'、'0'、'I'）：保持字符串字面量语义</li>
      * </ul>
      *
      * @param defaultValue JDBC 返回的默认值字符串
@@ -1892,9 +1976,14 @@ public class EtlDataSourceServiceImpl extends
     private String formatDefaultValue(String defaultValue, String typeName) {
         String trimmed = defaultValue.trim();
         String upper = typeName != null ? typeName.toUpperCase() : "";
+        // 已被单引号包裹（JDBC 驱动常返回 'OTHER' 这种带引号形式），先取出内部字面量再处理
+        boolean quoted = trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length() >= 2;
+        if (quoted) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1);
+        }
         // 布尔类型
         if (upper.contains("BOOLEAN") || upper.contains("BOOL") || upper.equals("BIT")) {
-            return trimmed;
+            return quoted ? "'" + trimmed.replace("'", "''") + "'" : trimmed;
         }
         // 数值类型：INTEGER / BIGINT / SMALLINT / TINYINT / DECIMAL / NUMERIC / FLOAT / DOUBLE / REAL / NUMBER
         // 用 contains 匹配以兼容 MySQL 带 UNSIGNED/ZEROFILL 修饰的类型名（如 "TINYINT UNSIGNED"）
@@ -1905,21 +1994,22 @@ public class EtlDataSourceServiceImpl extends
             || upper.contains("NUMBER")) {
             return trimmed;
         }
-        // 函数表达式默认值（不加分号函数）
+        // 已被单引号包裹的值保持字符串字面量语义（如 'SYSDATE'、'0'、'I'），不得误当函数
+        if (quoted) {
+            return "'" + trimmed.replace("'", "''") + "'";
+        }
+        // 函数表达式默认值（不加分号函数）：包含达梦/Oracle 日期时间函数 SYSDATE、SYSTIMESTAMP、LOCALTIMESTAMP
         String upperVal = trimmed.toUpperCase();
         if (upperVal.equals("CURRENT_TIMESTAMP") || upperVal.equals("CURRENT_DATE") || upperVal
             .equals("CURRENT_TIME") || upperVal.startsWith("NOW(")
             || upperVal
                 .startsWith("CURRENT_TIMESTAMP(")
-            || upperVal.equals("NULL") || upperVal.equals("USER") || upperVal
-                .equals("CURRENT_USER")) {
+            || upperVal.equals("SYSDATE") || upperVal.equals("SYSTIMESTAMP")
+            || upperVal.equals("LOCALTIMESTAMP") || upperVal.equals("NULL")
+            || upperVal.equals("USER") || upperVal.equals("CURRENT_USER")) {
             return trimmed;
         }
-        // 已被单引号包裹（JDBC 驱动常返回 'OTHER' 这种带引号形式）：统一去引号后重新包裹，避免重复引号
-        if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length() >= 2) {
-            trimmed = trimmed.substring(1, trimmed.length() - 1);
-        }
-        // 转义内部单引号并加引号
+        // 未识别表达式按字符串字面量加引号并转义内部单引号
         return "'" + trimmed.replace("'", "''") + "'";
     }
 
