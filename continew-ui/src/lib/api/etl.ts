@@ -1016,7 +1016,7 @@ export function listMetadataColumns(id: number | string, tableName: string, sign
 
 /** 生成 DDL；`targetDbType` 用于跨库类型映射。 */
 export function generateTableDdl(id: number | string, tableName: string, targetDbType?: string) {
-  return http.get<string>(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/ddl`, {
+  return http.getText(`/etl/metadata/${id}/tables/${encodeURIComponent(tableName)}/ddl`, {
     query: targetDbType ? { targetDbType } : undefined
   })
 }

@@ -471,6 +471,75 @@ async function send<T>(
   return payload.data
 }
 
+async function sendText(
+  path: string,
+  options: RequestOptions = {},
+  isRetry = false,
+  generation = getAuthGeneration()
+): Promise<string> {
+  assertGeneration(generation)
+
+  const { body: _body, query, skipAuthRefresh, redirectOnForbidden = true, silent, headers, ...init } = options
+  const timeout = timeoutSignal()
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path, query), {
+      ...init,
+      method: 'GET',
+      credentials: init.credentials ?? 'include',
+      headers: buildHeaders(path, undefined, headers),
+      signal
+    })
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error
+    }
+
+    assertGeneration(generation)
+    throw fail(t('http.network'), { unconfirmed: true }, silent)
+  }
+
+  assertGeneration(generation)
+  if (response.status === 401 && path !== LOGIN_PATH) {
+    if (skipAuthRefresh || path === REFRESH_PATH || isRetry || !getAccessToken()) {
+      return throwSessionExpired(response, generation)
+    }
+
+    await renewSession(generation)
+    return sendText(path, options, true, generation)
+  }
+
+  if (response.status === 403 && redirectOnForbidden) {
+    forbiddenHandler?.()
+  }
+
+  if (!response.ok) {
+    const payload = await readPayload<unknown>(response)
+    assertGeneration(generation)
+    const message = messageOf(payload, statusMessage(response.status) ?? t('http.request', { status: response.status }))
+    throw fail(
+      message,
+      { status: response.status, unconfirmed: response.status === 408 || response.status >= 500 },
+      silent
+    )
+  }
+
+  try {
+    const text = await response.text()
+    assertGeneration(generation)
+    return text
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error
+    }
+
+    assertGeneration(generation)
+    throw fail(t('http.network'), { unconfirmed: true }, silent)
+  }
+}
+
 function readDownloadFilename(header: string | null) {
   if (!header) {
     return null
@@ -542,6 +611,8 @@ export async function downloadFile(path: string, query?: Query) {
 
 export const http = {
   get: <T>(path: string, options?: RequestOptions) => send<T>('GET', path, options),
+  /** GET whose body is the payload itself rather than the JSON envelope. */
+  getText: (path: string, options?: RequestOptions) => sendText(path, options),
   post: <T>(path: string, body?: unknown, options?: RequestOptions) => send<T>('POST', path, { ...options, body }),
   put: <T>(path: string, body?: unknown, options?: RequestOptions) => send<T>('PUT', path, { ...options, body }),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) => send<T>('PATCH', path, { ...options, body }),
