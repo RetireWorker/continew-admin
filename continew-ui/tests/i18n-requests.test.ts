@@ -6,6 +6,7 @@ import { ensureMenuLoaded, invalidateMenuRoutes, withCurrentMenu } from '@/hooks
 import { refreshCurrentPage, useShellStore } from '@/layouts/shell-store'
 import { getImageCaptcha } from '@/lib/api/captcha'
 import { login, logout } from '@/lib/api/auth'
+import { generateTableDdl } from '@/lib/api/etl'
 import { listMessages, listUserNotices, messageKeys } from '@/lib/api/message'
 import {
   clearSession,
@@ -998,6 +999,41 @@ describe('admin requests and device locale', () => {
     expect(detach).toHaveBeenCalledOnce()
     expect(getAccessToken()).toBeNull()
     expect(localStorage.getItem('continew.session-owner')).toBe('second')
+  })
+  it('returns plain-text DDL bodies verbatim with the authenticated headers and no error toast', async () => {
+    await restore('a', 'en-US')
+    const ddl = 'CREATE TABLE `orders` (\n  `id` bigint NOT NULL\n)'
+    transport.mockResolvedValueOnce(
+      new Response(ddl, { status: 200, headers: { 'Content-Type': 'text/plain;charset=UTF-8' } })
+    )
+    await expect(generateTableDdl('1', 'orders', 'mysql')).resolves.toBe(ddl)
+    expect(paths().at(-1)).toBe('/etl/metadata/1/tables/orders/ddl')
+    expect(requestHeaders(1).get('Authorization')).toBe(`Bearer ${token('a')}`)
+    expect(requestHeaders(1).get('X-Tenant-Id')).toBe('0')
+    expect(requestHeaders(1).get('Accept-Language')).toBe('en-US')
+    expect(notify).not.toHaveBeenCalled()
+    expect(transport.mock.calls[1][1]).toMatchObject({ method: 'GET', credentials: 'include' })
+  })
+  it('renews the session on 401 and reports non-2xx plain-text requests like JSON ones', async () => {
+    browserLock()
+    await restore('a', 'en-US')
+    const ddl = 'CREATE TABLE `orders` (`id` bigint)'
+    transport
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(envelope({ accessToken: token('a', 2), tenantId: '0' }))
+      .mockResolvedValueOnce(new Response(ddl, { status: 200 }))
+    await expect(generateTableDdl('1', 'orders')).resolves.toBe(ddl)
+    expect(paths().slice(-3)).toEqual([
+      '/etl/metadata/1/tables/orders/ddl',
+      '/auth/refresh',
+      '/etl/metadata/1/tables/orders/ddl'
+    ])
+    expect(transport.mock.calls).toHaveLength(4)
+    expect(paths()[3]).toBe('/etl/metadata/1/tables/orders/ddl')
+    expect(requestHeaders(3).get('Authorization')).toBe(`Bearer ${token('a', 2)}`)
+    transport.mockResolvedValueOnce(new Response('boom', { status: 500 }))
+    await expect(generateTableDdl('1', 'orders')).rejects.toMatchObject({ status: 500, notified: true })
+    expect(notify).toHaveBeenLastCalledWith({ title: 'Server error (500)', type: 'error' })
   })
   it('uses the device language when logging out explicitly, without adding tenant or locale query parameters', async () => {
     await restore('a', 'en-US')
