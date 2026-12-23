@@ -403,8 +403,8 @@ export function EtlDatasourceFormDialog({ datasourceId, open, onClose, copyFromI
 
   return (
     <Dialog open={open} onOpenChange={next => (!next && !mutation.isPending ? onClose() : undefined)}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Database className="size-4" />
             {isEdit ? '修改数据源' : '新增数据源'}
@@ -415,7 +415,7 @@ export function EtlDatasourceFormDialog({ datasourceId, open, onClose, copyFromI
         </DialogHeader>
 
         {!jdbc ? (
-          <Alert>
+          <Alert className="shrink-0">
             <AlertDescription>
               非 JDBC 连接器（Kafka / Elasticsearch / 文件 / HTTP / RabbitMQ）的连接信息保存在扩展配置中，
               任务发布时由平台自动填充到 SeaTunnel 配置的对应占位符。
@@ -423,108 +423,110 @@ export function EtlDatasourceFormDialog({ datasourceId, open, onClose, copyFromI
           </Alert>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.name)}>
-                <FieldLabel htmlFor="etl-ds-name">
-                  数据源名称
-                  <RequiredMark />
-                </FieldLabel>
-                <Input
-                  id="etl-ds-name"
-                  value={form.name}
-                  maxLength={100}
-                  onChange={event => setForm(current => ({ ...current, name: event.target.value }))}
-                />
-                {errors.name ? <FieldError>{errors.name}</FieldError> : null}
-              </Field>
-              <Field data-invalid={Boolean(errors.code)}>
-                <FieldLabel htmlFor="etl-ds-code">
-                  数据源编码
-                  <RequiredMark />
-                </FieldLabel>
-                <Input
-                  id="etl-ds-code"
-                  value={form.code}
-                  maxLength={64}
-                  className="font-mono"
-                  onChange={event => setForm(current => ({ ...current, code: event.target.value }))}
-                />
-                {errors.code ? <FieldError>{errors.code}</FieldError> : null}
-              </Field>
-            </div>
-
-            <Field>
-              <FieldLabel htmlFor="etl-ds-dbtype">{jdbc ? '数据库类型' : '连接器类型'}</FieldLabel>
-              <Select
-                items={DB_TYPE_ITEMS}
-                value={form.dbType}
-                onValueChange={value => changeDbType(value as EtlDbType)}
-              >
-                <SelectTrigger id="etl-ds-dbtype" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {DB_TYPE_ITEMS.map(item => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-
-            {jdbc ? (
-              <JdbcFields
-                form={form}
-                errors={errors}
-                onField={updateConnectionField}
-                onOracleMode={updateOracleMode}
-                onPatch={patch => setForm(current => ({ ...current, ...patch }))}
-              />
-            ) : (
-              <ExtFields
-                fields={currentExtFields}
-                values={form.extFields}
-                isEdit={isEdit}
-                error={errors.ext}
-                onChange={(key, value) =>
-                  setForm(current => ({ ...current, extFields: { ...current.extFields, [key]: value } }))
-                }
-              />
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="etl-ds-status">状态</FieldLabel>
-                <div className="flex h-8 items-center gap-2">
-                  <Switch
-                    id="etl-ds-status"
-                    checked={form.status === 1}
-                    onCheckedChange={checked => setForm(current => ({ ...current, status: checked ? 1 : 2 }))}
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
+            <FieldGroup>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.name)}>
+                  <FieldLabel htmlFor="etl-ds-name">
+                    数据源名称
+                    <RequiredMark />
+                  </FieldLabel>
+                  <Input
+                    id="etl-ds-name"
+                    value={form.name}
+                    maxLength={100}
+                    onChange={event => setForm(current => ({ ...current, name: event.target.value }))}
                   />
-                  <span className="text-sm text-muted-foreground">{form.status === 1 ? '启用' : '禁用'}</span>
-                </div>
+                  {errors.name ? <FieldError>{errors.name}</FieldError> : null}
+                </Field>
+                <Field data-invalid={Boolean(errors.code)}>
+                  <FieldLabel htmlFor="etl-ds-code">
+                    数据源编码
+                    <RequiredMark />
+                  </FieldLabel>
+                  <Input
+                    id="etl-ds-code"
+                    value={form.code}
+                    maxLength={64}
+                    className="font-mono"
+                    onChange={event => setForm(current => ({ ...current, code: event.target.value }))}
+                  />
+                  {errors.code ? <FieldError>{errors.code}</FieldError> : null}
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="etl-ds-dbtype">{jdbc ? '数据库类型' : '连接器类型'}</FieldLabel>
+                <Select
+                  items={DB_TYPE_ITEMS}
+                  value={form.dbType}
+                  onValueChange={value => changeDbType(value as EtlDbType)}
+                >
+                  <SelectTrigger id="etl-ds-dbtype" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {DB_TYPE_ITEMS.map(item => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </Field>
-            </div>
 
-            <Field>
-              <FieldLabel htmlFor="etl-ds-remark">备注</FieldLabel>
-              <Textarea
-                id="etl-ds-remark"
-                value={form.remark}
-                maxLength={255}
-                rows={3}
-                className="resize-none"
-                onChange={event => setForm(current => ({ ...current, remark: event.target.value }))}
-              />
-            </Field>
-          </FieldGroup>
+              {jdbc ? (
+                <JdbcFields
+                  form={form}
+                  errors={errors}
+                  onField={updateConnectionField}
+                  onOracleMode={updateOracleMode}
+                  onPatch={patch => setForm(current => ({ ...current, ...patch }))}
+                />
+              ) : (
+                <ExtFields
+                  fields={currentExtFields}
+                  values={form.extFields}
+                  isEdit={isEdit}
+                  error={errors.ext}
+                  onChange={(key, value) =>
+                    setForm(current => ({ ...current, extFields: { ...current.extFields, [key]: value } }))
+                  }
+                />
+              )}
 
-          <DialogFooter className="mt-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="etl-ds-status">状态</FieldLabel>
+                  <div className="flex h-8 items-center gap-2">
+                    <Switch
+                      id="etl-ds-status"
+                      checked={form.status === 1}
+                      onCheckedChange={checked => setForm(current => ({ ...current, status: checked ? 1 : 2 }))}
+                    />
+                    <span className="text-sm text-muted-foreground">{form.status === 1 ? '启用' : '禁用'}</span>
+                  </div>
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="etl-ds-remark">备注</FieldLabel>
+                <Textarea
+                  id="etl-ds-remark"
+                  value={form.remark}
+                  maxLength={255}
+                  rows={3}
+                  className="resize-none"
+                  onChange={event => setForm(current => ({ ...current, remark: event.target.value }))}
+                />
+              </Field>
+            </FieldGroup>
+          </div>
+
+          <DialogFooter className="mt-4 shrink-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
               取消
             </Button>
