@@ -73,6 +73,28 @@ class DagConfigRenderServiceTest {
     }
 
     /**
+     * 构造 mock 数据源 Mapper，datasourceId=1 返回达梦数据源（schemaName 故意使用小写）
+     *
+     * @return mock 的 EtlDataSourceMapper
+     */
+    private EtlDataSourceMapper mockDamengDataSourceMapper() {
+        EtlDataSourceMapper mapper = mock(EtlDataSourceMapper.class);
+        EtlDataSourceDO ds = new EtlDataSourceDO();
+        ds.setId(1L);
+        ds.setDbType(EtlDbTypeEnum.DAMENG);
+        ds.setHost("127.0.0.1");
+        ds.setPort(5236);
+        ds.setDatabaseName("APP");
+        ds.setSchemaName("app");
+        ds.setJdbcUrl("jdbc:dm://127.0.0.1:5236/APP");
+        ds.setUsername("SYSDBA");
+        ds.setPassword("pwd123");
+        ds.setDriverClassName("dm.jdbc.driver.DmDriver");
+        when(mapper.selectById(anyLong())).thenReturn(ds);
+        return mapper;
+    }
+
+    /**
      * 构造简单的单 Source -> 单 Sink DAG JSON
      *
      * @return DAG JSON 字符串
@@ -548,5 +570,84 @@ class DagConfigRenderServiceTest {
         assertFalse(result.isValid());
         assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("数据源")),
             "JDBC 节点缺少 datasourceId 应返回相应错误");
+    }
+
+    /**
+     * 验证达梦 SINK 节点注入大写 schema 且不使用会调用 createDatabase 的 schema save mode
+     *
+     * <p>
+     * 达梦 catalog 的 createDatabaseInternal 直接抛 UnsupportedOperationException，schema 缺失时表存在性
+     * 判断恒为 false，SeaTunnel 缺省的 CREATE_SCHEMA_WHEN_NOT_EXIST 会一路走到建库分支，提交失败
+     * （API-09 Handle save mode failed）。
+     * </p>
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldDisableCreateSchemaSaveModeForDamengSink() throws Exception {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDamengDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_DM", 1L, 1, simpleDagJson(), new HashMap<>());
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertEquals("APP", sink.path("schema").asText(), "达梦 sink 应注入数据字典口径的大写 schema");
+        assertEquals("IGNORE", sink.path("schema_save_mode").asText(),
+            "达梦 sink 不得使用会调用 createDatabase 的 schema save mode");
+        assertEquals("APP", sink.path("database").asText(), "达梦 sink 仍应注入数据源数据库名");
+    }
+
+    /**
+     * 验证达梦 SINK 节点显式声明建库类 save mode 时被收敛为 IGNORE
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldOverrideCreateSchemaSaveModeDeclaredByDamengSink() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink", "schema_save_mode": "RECREATE_SCHEMA" },
+                  "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDamengDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_DM", 1L, 1, dagJson, new HashMap<>());
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertEquals("IGNORE", sink.path("schema_save_mode").asText(),
+            "达梦 sink 显式声明的建库类 save mode 同样不可执行，应收敛为 IGNORE");
+    }
+
+    /**
+     * 验证非达梦 SINK 节点的 schema save mode 渲染保持不变
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldKeepSaveModeUntouchedForNonDamengSink() throws Exception {
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        String rendered = service.render("JOB_DAG", 1L, 1, simpleDagJson(), new HashMap<>());
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertTrue(sink.path("schema_save_mode").isMissingNode(),
+            "MySQL sink 不应被写入 schema_save_mode");
+        assertTrue(sink.path("schema").isMissingNode(), "MySQL sink 不应被注入 schema");
     }
 }
