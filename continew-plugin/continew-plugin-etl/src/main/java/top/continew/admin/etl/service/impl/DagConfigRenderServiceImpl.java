@@ -786,7 +786,7 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
      *
      * <ul>
      * <li>writeMode=UPSERT: 加 primary_keys + enable_upsert=true</li>
-     * <li>writeMode=TRUNCATE: 加 data_save_mode=DROP_DATA</li>
+     * <li>writeMode=TRUNCATE / TRUNCATE_INSERT: 加 data_save_mode=DROP_DATA（已显式配置时不覆盖）</li>
      * </ul>
      *
      * <p>UPSERT 的 primary_keys 需按上游 FieldMapper 的输出字段规整，详见
@@ -813,7 +813,8 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
                 resolvePrimaryKeys(primaryKeys, upstreamOutput).forEach(pkNode::add);
                 pluginNode.set("primary_keys", pkNode);
             }
-        } else if ("TRUNCATE".equalsIgnoreCase(writeMode)) {
+        } else if ("TRUNCATE".equalsIgnoreCase(writeMode)
+            || "TRUNCATE_INSERT".equalsIgnoreCase(writeMode)) {
             if (!pluginNode.has("data_save_mode")) {
                 pluginNode.put("data_save_mode", "DROP_DATA");
             }

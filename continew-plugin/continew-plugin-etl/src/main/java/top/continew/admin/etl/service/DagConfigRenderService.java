@@ -43,7 +43,7 @@ import java.util.Map;
  * <li>SOURCE/SINK 节点：查数据源，直接注入连接信息（url/driver/username/password）</li>
  * <li>CDC Source 节点 -> env.job.mode = STREAMING</li>
  * <li>SINK 节点 writeMode=UPSERT -> 加 primary_keys + enable_upsert=true</li>
- * <li>SINK 节点 writeMode=TRUNCATE -> 加 data_save_mode=DROP_DATA</li>
+ * <li>SINK 节点 writeMode=TRUNCATE / TRUNCATE_INSERT -> 加 data_save_mode=DROP_DATA</li>
  * </ol>
  * </p>
  *
@@ -63,7 +63,7 @@ public interface DagConfigRenderService {
      * <li>按拓扑顺序构建 source/transform/sink 数组，串联 plugin_input/plugin_output</li>
      * <li>SOURCE/SINK 节点查数据源注入连接信息（直接填值，不用全局占位符）</li>
      * <li>根据节点属性推断 job.mode（CDC -> STREAMING）</li>
-     * <li>根据 SINK 节点 writeMode 调整 sink 配置（UPSERT/TRUNCATE）</li>
+     * <li>根据 SINK 节点 writeMode 调整 sink 配置（UPSERT/TRUNCATE/TRUNCATE_INSERT）</li>
      * </ol>
      * </p>
      *

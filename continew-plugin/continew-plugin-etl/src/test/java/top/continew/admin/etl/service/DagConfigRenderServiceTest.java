@@ -888,6 +888,87 @@ class DagConfigRenderServiceTest {
     }
 
     /**
+     * 验证 SINK writeMode=TRUNCATE_INSERT（顶层属性）自动加 data_save_mode=DROP_DATA
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldApplyTruncateInsertWriteModeFromNodeTopLevel() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink" }, "writeMode": "TRUNCATE_INSERT",
+                  "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        JsonNode sink = objectMapper.readTree(service.render("JOB_TRUNCATE_INSERT", 1L, 1, dagJson,
+            new HashMap<>())).path("sink").get(0);
+
+        assertEquals("DROP_DATA", sink.path("data_save_mode").asText(),
+            "TRUNCATE_INSERT 模式应设置 data_save_mode=DROP_DATA");
+    }
+
+    /**
+     * 验证 SINK writeMode=TRUNCATE_INSERT（config 内）自动加 data_save_mode=DROP_DATA，且不覆盖显式配置
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldApplyTruncateInsertWriteModeFromConfig() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc",
+                  "config": { "query": "SELECT * FROM users" }, "datasourceId": 1
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink", "writeMode": "TRUNCATE_INSERT" },
+                  "datasourceId": 1
+                },
+                {
+                  "id": "sink_2", "kind": "SINK", "pluginName": "Jdbc",
+                  "config": { "table": "users_sink_keep", "writeMode": "TRUNCATE_INSERT",
+                      "data_save_mode": "APPEND_DATA" },
+                  "datasourceId": 1
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "sink_1" },
+                { "id": "e2", "source": "src_1", "target": "sink_2" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+
+        JsonNode sinks = objectMapper.readTree(service.render("JOB_TRUNCATE_INSERT_CONFIG", 1L, 1,
+            dagJson, new HashMap<>())).path("sink");
+
+        assertEquals("DROP_DATA", sinks.get(0).path("data_save_mode").asText(),
+            "config.writeMode=TRUNCATE_INSERT 应设置 data_save_mode=DROP_DATA");
+        assertEquals("APPEND_DATA", sinks.get(1).path("data_save_mode").asText(),
+            "显式配置的 data_save_mode 不应被覆盖");
+    }
+
+    /**
      * 验证 DAG 存在环时抛出异常
      */
     @Test
