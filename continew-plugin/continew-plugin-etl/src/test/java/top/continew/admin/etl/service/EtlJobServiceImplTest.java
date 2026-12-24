@@ -59,6 +59,8 @@ import top.continew.admin.etl.mapper.EtlJobVersionMapper;
 import top.continew.admin.etl.model.entity.EtlDataSourceDO;
 import top.continew.admin.etl.model.entity.EtlJobDO;
 import top.continew.admin.etl.model.entity.EtlJobInstanceDO;
+import top.continew.admin.etl.model.entity.EtlJobVersionDO;
+import top.continew.admin.etl.model.req.EtlJobPublishReq;
 import top.continew.admin.etl.model.resp.EtlJobInstanceResp;
 import top.continew.admin.etl.service.impl.EtlJobServiceImpl;
 import top.continew.admin.etl.util.EtlSecretUtils;
@@ -212,6 +214,24 @@ class EtlJobServiceImplTest {
         assertThrows(BadRequestException.class,
             () -> jobService.trigger(1L, EtlTriggerTypeEnum.MANUAL));
         verify(jobInstanceMapper, never()).insert(any(EtlJobInstanceDO.class));
+    }
+
+    @Test
+    @DisplayName("DAG 主键不可解析时发布原样抛出可读错误，且不落版本")
+    void shouldPropagateReadableErrorWhenDagPrimaryKeyUnresolved() {
+        EtlJobDO job = publishedJob();
+        job.setEditorMode("DAG");
+        job.setDagJson("{\"nodes\":[]}");
+        when(jobMapper.selectById(1L)).thenReturn(job);
+        String message = "SINK 主键字段 [uid] 不在上游字段映射的输出中，可用字段：NAME";
+        when(dagRenderService.render(any(), eq(1L), any(), any(), any()))
+            .thenThrow(new BadRequestException(message));
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+            () -> jobService.publish(1L, new EtlJobPublishReq()));
+
+        assertEquals(message, ex.getMessage(), "发布接口应原样拿到可读的主键校验消息");
+        verify(jobVersionMapper, never()).insert(any(EtlJobVersionDO.class));
     }
 
     @Test

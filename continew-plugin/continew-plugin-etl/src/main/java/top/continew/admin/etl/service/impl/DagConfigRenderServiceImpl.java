@@ -29,11 +29,13 @@ import top.continew.admin.etl.mapper.EtlDataSourceMapper;
 import top.continew.admin.etl.model.entity.EtlDataSourceDO;
 import top.continew.admin.etl.model.resp.DagValidationResult;
 import top.continew.admin.etl.service.DagConfigRenderService;
+import top.continew.starter.core.exception.BadRequestException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -331,6 +333,8 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
 
             return objectMapper.writeValueAsString(config);
         } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
             log.error("DAG 配置渲染失败", e);
@@ -894,11 +898,15 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
      * <p>SeaTunnel 2.3.13 的 JdbcSink#createWriter 用 primary_keys 在行类型上 indexOf，行类型由
      * FieldMapper 的输出列构成且区分大小写（达梦、Oracle 目标列统一大写）。用户在「主键字段」填源字段名
      * 或小写名时，原样下发会在作业启动阶段抛 can't find field [xxx]，故按输出字段精确匹配、源字段名翻译、
-     * 忽略大小写匹配三级解析；仍无法解析说明该字段不会出现在目标行类型中，直接失败并列出可用字段，
-     * 避免把必然报错的配置提交给引擎（UPSERT 静默退化为 INSERT 还会导致重复数据）。</p>
+     * 忽略大小写匹配三级解析；仍无法解析说明该字段不会出现在目标行类型中，直接以
+     * {@link BadRequestException} 拒绝发布并列出可用字段，避免把必然报错的配置提交给引擎（UPSERT 无主键
+     * 时会静默退化为 INSERT 产生重复数据），同时让发布接口原样回显该消息而不是“服务器异常”。</p>
+     *
+     * <p>上游输出列不完整时（FieldMapper 画布节点只有 DEFAULT/CONSTANT/EXPRESSION 行，Sql 节点
+     * SELECT * 会把源表列透传下去），未命中已知列的主键无法判定真伪，保持用户原样配置。</p>
      *
      * @param primaryKeys    用户配置的主键字段
-     * @param upstreamOutput 上游 FieldMapper 的输出字段信息，为 null 时原样返回
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息，为 null 时原样返回
      * @return 规整后的主键字段
      */
     private List<String> resolvePrimaryKeys(List<String> primaryKeys,
@@ -910,9 +918,7 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
         for (String primaryKey : primaryKeys) {
             String column = matchOutputColumn(primaryKey, upstreamOutput);
             if (column == null) {
-                throw new IllegalArgumentException("SINK 主键字段 [" + primaryKey
-                    + "] 不在上游字段映射的输出中，UPSERT 要求主键字段与 FieldMapper 输出的字段名一致，可用字段："
-                    + String.join(", ", upstreamOutput.columns()));
+                column = requireOutputColumn(primaryKey, upstreamOutput);
             }
             if (!resolved.contains(column)) {
                 resolved.add(column);
@@ -922,10 +928,26 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
     }
 
     /**
+     * 解析主键在输出中的实际列名，解析不到时按输出列是否完整决定放行或拒绝
+     *
+     * @param primaryKey     用户配置的主键字段
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息
+     * @return 输出的实际列名
+     */
+    private String requireOutputColumn(String primaryKey, FieldMapperOutput upstreamOutput) {
+        if (!upstreamOutput.exact()) {
+            return primaryKey;
+        }
+        throw new BadRequestException("SINK 主键字段 [" + primaryKey
+            + "] 不在上游字段映射的输出中，UPSERT 要求主键字段与 FieldMapper 输出的字段名一致，可用字段："
+            + String.join(", ", upstreamOutput.columns()));
+    }
+
+    /**
      * 把主键字段解析为 FieldMapper 输出的实际字段名
      *
      * @param primaryKey     用户配置的主键字段
-     * @param upstreamOutput 上游 FieldMapper 的输出字段信息
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息
      * @return 输出的实际字段名，无法唯一确定时返回 null
      */
     private String matchOutputColumn(String primaryKey, FieldMapperOutput upstreamOutput) {
@@ -955,14 +977,16 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
     }
 
     /**
-     * 构建各 FieldMapper 节点的输出字段信息
+     * 构建各 FieldMapper 画布节点的输出字段信息
      *
-     * <p>SeaTunnel 2.3.13 的 FieldMapper 只输出 field_mapper 中的字段（投影，未映射列不保留），
-     * DEFAULT/CONSTANT/EXPRESSION 由后续 Sql 节点以 SELECT * 追加列。这是渲染期唯一能拿到的转换后
-     * 物理列名来源，供 SINK 的 primary_keys 校验与规整使用。</p>
+     * <p>画布节点按 [FieldMapper, Sql, Replace…] 顺序链式渲染：FieldMapper 只输出 field_mapper 中的字段
+     * （投影，未映射列不保留），AUTO/MANUAL 行按 sourceField → targetField 生成该映射；DEFAULT/CONSTANT
+     * 一定产生列，EXPRESSION 仅在表达式非空时由 Sql 节点以 SELECT * 追加该列。同 sourceField 的多行映射
+     * 由 ObjectNode.put 后者覆盖前者，故列集合取最终生效映射的 value，避免集合大于实际 field_mapper。
+     * 没有 AUTO/MANUAL 行时节点只渲染 Sql（SELECT * 透传源表列），输出列无法在渲染期穷举。</p>
      *
      * @param nodes DAG 节点列表
-     * @return nodeId -> 输出字段信息；无法推断输出列的 FieldMapper 节点不收录
+     * @return nodeId -> 输出字段信息；没有任何可推断字段的节点不收录
      */
     private Map<String, FieldMapperOutput> buildFieldMapperOutputs(List<JsonNode> nodes) {
         Map<String, FieldMapperOutput> outputs = new HashMap<>();
@@ -975,9 +999,8 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
             if (!fieldMappings.isArray() || fieldMappings.isEmpty()) {
                 continue;
             }
-            Set<String> columns = new LinkedHashSet<>();
-            Map<String, String> sourceToTarget = new HashMap<>();
-            boolean hasFieldMapperMapping = false;
+            Map<String, String> sourceToTarget = new LinkedHashMap<>();
+            Set<String> addedColumns = new LinkedHashSet<>();
             for (JsonNode item : fieldMappings) {
                 String type = item.path("type").asText("AUTO");
                 String sourceField = item.path("sourceField").asText("");
@@ -985,27 +1008,40 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
                 switch (type) {
                     case "AUTO", "MANUAL" -> {
                         if (!sourceField.isEmpty() && !targetField.isEmpty()) {
-                            hasFieldMapperMapping = true;
-                            columns.add(targetField);
                             sourceToTarget.put(sourceField, targetField);
                         }
                     }
-                    case "DEFAULT", "CONSTANT", "EXPRESSION" -> {
-                        if (!targetField.isEmpty()) {
-                            columns.add(targetField);
+                    case "DEFAULT", "CONSTANT" -> addColumn(addedColumns, targetField);
+                    case "EXPRESSION" -> {
+                        // 与渲染侧同条件：空表达式不会生成 Sql 列
+                        if (!item.path("expression").asText("").isEmpty()) {
+                            addColumn(addedColumns, targetField);
                         }
                     }
                     default -> {
                         /* REPLACE 不产生新列，列名沿用上游 */ }
                 }
             }
-            // 无 AUTO/MANUAL 行时不会生成 FieldMapper 节点，输出列由源表决定，渲染期无法推断
-            if (hasFieldMapperMapping) {
+            Set<String> columns = new LinkedHashSet<>(sourceToTarget.values());
+            columns.addAll(addedColumns);
+            if (!columns.isEmpty()) {
                 outputs.put(node.path("id").asText(), new FieldMapperOutput(columns,
-                    sourceToTarget));
+                    sourceToTarget, !sourceToTarget.isEmpty()));
             }
         }
         return outputs;
+    }
+
+    /**
+     * 追加非空的目标列名
+     *
+     * @param columns     输出列集合
+     * @param targetField 目标字段名
+     */
+    private void addColumn(Set<String> columns, String targetField) {
+        if (!targetField.isEmpty()) {
+            columns.add(targetField);
+        }
     }
 
     /**
@@ -1190,11 +1226,13 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
     }
 
     /**
-     * FieldMapper 转换后的输出字段信息
+     * FieldMapper 画布节点（含后续 Sql/Replace 链）的输出字段信息
      *
      * @param columns        转换后实际输出的字段名
-     * @param sourceToTarget 源字段 -> 目标字段映射
+     * @param sourceToTarget 最终生效的源字段 -> 目标字段映射
+     * @param exact          columns 是否为完整输出列（false 表示结果中还含 Sql 节点透传的源表列）
      */
-    private record FieldMapperOutput(Set<String> columns, Map<String, String> sourceToTarget) {
+    private record FieldMapperOutput(Set<String> columns, Map<String, String> sourceToTarget,
+        boolean exact) {
     }
 }

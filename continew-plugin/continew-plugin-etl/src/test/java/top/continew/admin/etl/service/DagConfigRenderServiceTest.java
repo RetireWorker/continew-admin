@@ -33,6 +33,7 @@ import top.continew.admin.etl.mapper.EtlDataSourceMapper;
 import top.continew.admin.etl.model.entity.EtlDataSourceDO;
 import top.continew.admin.etl.model.resp.DagValidationResult;
 import top.continew.admin.etl.service.impl.DagConfigRenderServiceImpl;
+import top.continew.starter.core.exception.BadRequestException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -380,7 +381,7 @@ class DagConfigRenderServiceTest {
      * @throws Exception JSON 解析异常
      */
     @Test
-    void shouldNormalizeUpsertPrimaryKeyToFieldMapperOutputColumn() throws Exception {
+    void shouldMatchUpsertPrimaryKeyToUppercaseSinkColumn() throws Exception {
         String dagJson =
             """
                 {
@@ -504,8 +505,8 @@ class DagConfigRenderServiceTest {
         DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
             mockDataSourceMapper(), new EtlPluginProperties());
 
-        IllegalArgumentException ex =
-            assertThrows(IllegalArgumentException.class, () -> service
+        BadRequestException ex =
+            assertThrows(BadRequestException.class, () -> service
                 .render("JOB_UPSERT_INVALID", 1L, 1, dagJson, new HashMap<>()));
         assertTrue(ex.getMessage().contains("uid"), "异常信息应指明缺失的主键字段");
         assertTrue(ex.getMessage().contains("NAME"), "异常信息应列出 FieldMapper 的输出字段");
@@ -545,6 +546,308 @@ class DagConfigRenderServiceTest {
 
         assertEquals("id", root.path("sink").get(0).path("primary_keys").get(0).asText(),
             "上游非 FieldMapper 时应保持用户填写的主键");
+    }
+
+    /**
+     * 渲染「Jdbc 源表 → FieldMapper → Jdbc SINK」DAG 并返回渲染后的 SINK 节点
+     *
+     * @param fieldMappings FieldMapper 节点的 fieldMappings 数组 JSON
+     * @param sinkNode      SINK 节点完整 JSON
+     * @return 渲染后的 SINK 节点
+     * @throws Exception JSON 解析异常
+     */
+    private JsonNode renderFieldMapperSink(String fieldMappings,
+        String sinkNode) throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc", "datasourceId": 1,
+                  "config": { "query": "SELECT * FROM users" }
+                },
+                {
+                  "id": "tf_1", "kind": "TRANSFORM", "pluginName": "FieldMapper",
+                  "fieldMappings": %s
+                },
+                %s
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "tf_1" },
+                { "id": "e2", "source": "tf_1", "target": "sink_1" }
+              ]
+            }
+            """.formatted(fieldMappings, sinkNode);
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+        return objectMapper.readTree(service
+            .render("JOB_UPSERT_FIELD_MAPPER", 1L, 1, dagJson, new HashMap<>()))
+            .path("sink")
+            .get(0);
+    }
+
+    /**
+     * 构造 UPSERT SINK 节点 JSON
+     *
+     * @param extra 主键字段等额外 JSON 片段
+     * @return SINK 节点 JSON
+     */
+    private String upsertSinkNode(String extra) {
+        return """
+            {
+              "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc", "datasourceId": 1,
+              "writeMode": "UPSERT", %s
+              "config": { "table": "users_sink" }
+            }
+            """.formatted(extra);
+    }
+
+    /**
+     * 验证主键与 FieldMapper 输出列完全一致时不改写
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldKeepExactUpsertPrimaryKey() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" },
+              { "sourceField": "name", "targetField": "NAME", "type": "AUTO" }
+            ]
+            """, upsertSinkNode("\"primaryKeys\": \"ID\","));
+
+        JsonNode primaryKeys = sink.path("primary_keys");
+        assertEquals(1, primaryKeys.size());
+        assertEquals("ID", primaryKeys.get(0).asText(), "精确匹配的主键不应被改写");
+    }
+
+    /**
+     * 验证主键按输出列忽略大小写匹配
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldMatchUpsertPrimaryKeyIgnoringCase() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" }
+            ]
+            """, upsertSinkNode("\"primaryKeys\": \"Id\","));
+
+        assertEquals("ID", sink.path("primary_keys").get(0).asText(),
+            "应按输出列忽略大小写匹配");
+    }
+
+    /**
+     * 验证连接器参数里字符串形态的 primary_keys 会被拆分并规整
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldResolvePrimaryKeysFromConnectorConfigString() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" }
+            ]
+            """, """
+            {
+              "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc", "datasourceId": 1,
+              "writeMode": "UPSERT",
+              "config": { "table": "users_sink", "primary_keys": " id " }
+            }
+            """);
+
+        JsonNode primaryKeys = sink.path("primary_keys");
+        assertTrue(primaryKeys.isArray(), "字符串主键应规整为数组");
+        assertEquals(1, primaryKeys.size());
+        assertEquals("ID", primaryKeys.get(0).asText());
+    }
+
+    /**
+     * 验证连接器参数里数组形态的 primary_keys 会被规整
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldResolvePrimaryKeysFromConnectorConfigArray() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" }
+            ]
+            """, """
+            {
+              "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc", "datasourceId": 1,
+              "writeMode": "UPSERT",
+              "config": { "table": "users_sink", "primary_keys": ["id"] }
+            }
+            """);
+
+        assertEquals("ID", sink.path("primary_keys").get(0).asText(),
+            "数组形态主键应按输出列规整");
+    }
+
+    /**
+     * 验证空白项被丢弃、重复主键被去重
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldDropBlankAndDuplicateUpsertPrimaryKeys() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" }
+            ]
+            """, upsertSinkNode("\"primaryKeys\": \" ID , id , ,\","));
+
+        JsonNode primaryKeys = sink.path("primary_keys");
+        assertEquals(1, primaryKeys.size(), "空白项与重复主键应被清理");
+        assertEquals("ID", primaryKeys.get(0).asText());
+    }
+
+    /**
+     * 验证 EXPRESSION 表达式为空时不产生列，主键指向该列应在渲染期失败（M1）
+     */
+    @Test
+    void shouldRejectUpsertPrimaryKeyAddedByEmptyExpression() {
+        String fieldMappings = """
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" },
+              { "targetField": "CALC", "type": "EXPRESSION", "expression": "" }
+            ]
+            """;
+
+        BadRequestException ex =
+            assertThrows(BadRequestException.class, () -> renderFieldMapperSink(
+                fieldMappings, upsertSinkNode("\"primaryKeys\": \"calc\",")));
+        assertTrue(ex.getMessage().contains("calc"), "异常信息应指明缺失的主键字段");
+        assertTrue(ex.getMessage().contains("ID"), "异常信息应列出可用字段");
+        assertFalse(ex.getMessage().contains("CALC"), "空表达式产生的列不应出现在可用字段中");
+    }
+
+    /**
+     * 验证 EXPRESSION 表达式非空时该列可作主键
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldResolveUpsertPrimaryKeyAddedByExpression() throws Exception {
+        String fieldMappings = """
+            [
+              { "sourceField": "id", "targetField": "ID", "type": "AUTO" },
+              { "targetField": "CALC", "type": "EXPRESSION", "expression": "1 + 1" }
+            ]
+            """;
+
+        JsonNode sink = renderFieldMapperSink(fieldMappings,
+            upsertSinkNode("\"primaryKeys\": \"calc\","));
+        assertEquals("CALC", sink.path("primary_keys").get(0).asText());
+    }
+
+    /**
+     * 验证同一 sourceField 重复映射时以最后一条为准，被覆盖的 target 不能作主键（L1）
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldRejectUpsertPrimaryKeyOverwrittenByDuplicateSourceField() throws Exception {
+        String fieldMappings = """
+            [
+              { "sourceField": "val", "targetField": "OLD_COL", "type": "AUTO" },
+              { "sourceField": "val", "targetField": "NEW_COL", "type": "AUTO" }
+            ]
+            """;
+
+        BadRequestException ex =
+            assertThrows(BadRequestException.class, () -> renderFieldMapperSink(
+                fieldMappings, upsertSinkNode("\"primaryKeys\": \"OLD_COL\",")));
+        assertTrue(ex.getMessage().contains("NEW_COL"), "可用字段应是最终生效的映射目标列");
+        assertTrue(ex.getMessage().endsWith("NEW_COL"), "可用字段不应包含被覆盖的目标列");
+
+        JsonNode sink = renderFieldMapperSink(fieldMappings,
+            upsertSinkNode("\"primaryKeys\": \"val\","));
+        assertEquals("NEW_COL", sink.path("primary_keys").get(0).asText(),
+            "最终生效的映射目标列可作主键");
+    }
+
+    /**
+     * 验证只有 DEFAULT/CONSTANT 行的 FieldMapper 画布节点也能统计新增列并规整大小写（L2）
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldNormalizeUpsertPrimaryKeyForAddedColumnOnlyFieldMapper() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "targetField": "TENANT_ID", "type": "DEFAULT", "defaultValue": "0" }
+            ]
+            """, upsertSinkNode("\"primaryKeys\": \"tenant_id\","));
+
+        assertEquals("TENANT_ID", sink.path("primary_keys").get(0).asText(),
+            "新增列应按实际大小写规整");
+    }
+
+    /**
+     * 验证输出列不完整时，解析不到的主键保持原样而不是误判为缺失（L2 边界）
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldKeepUpsertPrimaryKeyWhenFieldMapperOutputIsIncomplete() throws Exception {
+        JsonNode sink = renderFieldMapperSink("""
+            [
+              { "targetField": "TENANT_ID", "type": "CONSTANT", "defaultValue": "0" }
+            ]
+            """, upsertSinkNode("\"primaryKeys\": \"id\","));
+
+        assertEquals("id", sink.path("primary_keys").get(0).asText(),
+            "Sql 会透传源表列，渲染期无法判定时应保持原样");
+    }
+
+    /**
+     * 验证 SINK 有多个上游时保持原样（无法确定字段来自哪条链路）
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldKeepUpsertPrimaryKeyWhenSinkHasMultipleUpstreams() throws Exception {
+        String dagJson = """
+            {
+              "nodes": [
+                {
+                  "id": "src_1", "kind": "SOURCE", "pluginName": "Jdbc", "datasourceId": 1,
+                  "config": { "query": "SELECT * FROM users" }
+                },
+                {
+                  "id": "tf_1", "kind": "TRANSFORM", "pluginName": "FieldMapper",
+                  "fieldMappings": [
+                    { "sourceField": "id", "targetField": "ID", "type": "AUTO" }
+                  ]
+                },
+                {
+                  "id": "src_2", "kind": "SOURCE", "pluginName": "Jdbc", "datasourceId": 1,
+                  "config": { "query": "SELECT * FROM users_archive" }
+                },
+                {
+                  "id": "sink_1", "kind": "SINK", "pluginName": "Jdbc", "datasourceId": 1,
+                  "writeMode": "UPSERT", "primaryKeys": "id",
+                  "config": { "table": "users_sink" }
+                }
+              ],
+              "edges": [
+                { "id": "e1", "source": "src_1", "target": "tf_1" },
+                { "id": "e2", "source": "tf_1", "target": "sink_1" },
+                { "id": "e3", "source": "src_2", "target": "sink_1" }
+              ]
+            }
+            """;
+
+        DagConfigRenderService service = new DagConfigRenderServiceImpl(objectMapper,
+            mockDataSourceMapper(), new EtlPluginProperties());
+        JsonNode sink = objectMapper.readTree(service
+            .render("JOB_UPSERT_MULTI_UPSTREAM", 1L, 1, dagJson, new HashMap<>()))
+            .path("sink")
+            .get(0);
+
+        assertEquals("id", sink.path("primary_keys").get(0).asText(), "多上游时主键应保持原样");
     }
 
     /**
