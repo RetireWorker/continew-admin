@@ -735,22 +735,11 @@ public class EtlJobServiceImpl
             placeholders.put("sinkPassword",
                 sinkDs.getPassword() != null ? sinkDs.getPassword() : "");
             placeholders.put("sinkDriver", resolveDriverClassName(sinkDs));
-            // 目标库类型占位符（与 sourceDbType 对称），供渲染层对 Oracle 等库做差异化处理
+            // 目标库类型占位符（与 sourceDbType 对称），供渲染层对 Oracle/达梦等库做差异化处理
             if (sinkDs.getDbType() != null) {
                 placeholders.put("sinkDbType", sinkDs.getDbType().getValue());
             }
-            // Oracle：save mode 的表存在性判断依赖 schema，缺失会误判表不存在而重建表（ORA-00955）
-            // schema 优先取数据源配置的 schemaName，未填写时回退为数据源登录用户名；
-            // 非 Oracle 渲染为空串，SeaTunnel 对空白 schema 会忽略该配置，不影响 MySQL 等库
-            if (sinkDs.getDbType() != null && EtlDbTypeEnum.ORACLE == sinkDs.getDbType()) {
-                String sinkSchema = (sinkDs.getSchemaName() != null && !sinkDs.getSchemaName()
-                    .isBlank()) ? sinkDs.getSchemaName() : sinkDs.getUsername();
-                // 数据字典统一以大写存储，小写 schema 会导致 save mode 误判表不存在而重建表（ORA-00955）
-                placeholders.put("sinkSchema",
-                    sinkSchema != null ? normalizeOracleSchema(sinkSchema) : "");
-            } else {
-                placeholders.put("sinkSchema", "");
-            }
+            placeholders.put("sinkSchema", resolveSinkSchema(sinkDs));
         }
         if (sourceTable != null) {
             placeholders.put("sourceTable", sourceTable);
@@ -885,15 +874,36 @@ public class EtlJobServiceImpl
     }
 
     /**
-     * 规整 Oracle schema：去除首尾空白与包裹双引号，并统一转大写
+     * 解析目标库 schema 占位符取值
      *
-     * <p>Oracle 数据字典（如 all_tables.owner）统一以大写存储未加引号的标识符，
-     * save mode 表存在性判断使用小写 schema 会匹配不到记录，误判表不存在而执行重建（ORA-00955）。</p>
+     * <p>Oracle/达梦的 save mode 表存在性判断与写入 SQL 都依赖 schema：schema 优先取数据源配置的
+     * schemaName，未填写时回退为数据源登录用户名，并按数据字典口径规整为大写，避免小写 schema
+     * 匹配不到记录而误判表不存在（Oracle 触发重建，达梦进入 catalog 不支持的建库分支）。
+     * 其他库返回空串，SeaTunnel 对空白 schema 会忽略该配置。</p>
+     *
+     * @param sinkDs 目标数据源实体
+     * @return 规整后的 schema，不适用时返回空串
+     */
+    private String resolveSinkSchema(EtlDataSourceDO sinkDs) {
+        if (sinkDs.getDbType() != EtlDbTypeEnum.ORACLE
+            && sinkDs.getDbType() != EtlDbTypeEnum.DAMENG) {
+            return "";
+        }
+        String schema = (sinkDs.getSchemaName() != null && !sinkDs.getSchemaName().isBlank())
+            ? sinkDs.getSchemaName() : sinkDs.getUsername();
+        return schema != null ? normalizeSchema(schema) : "";
+    }
+
+    /**
+     * 规整 Oracle/达梦 schema：去除首尾空白与包裹双引号，并统一转大写
+     *
+     * <p>Oracle/达梦数据字典（如 all_tables.owner）统一以大写存储未加引号的标识符，
+     * save mode 表存在性判断使用小写 schema 会匹配不到记录，误判表不存在而执行重建。</p>
      *
      * @param schema 原始 schema 值
      * @return 规整后的大写 schema
      */
-    private String normalizeOracleSchema(String schema) {
+    private String normalizeSchema(String schema) {
         String value = schema.trim();
         if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
             value = value.substring(1, value.length() - 1).trim();

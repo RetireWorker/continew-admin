@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import top.continew.admin.etl.config.EtlPluginProperties;
+import top.continew.admin.etl.enums.EtlDbTypeEnum;
 import top.continew.admin.etl.enums.EtlSyncModeEnum;
 import top.continew.admin.etl.enums.EtlWriteModeEnum;
 import top.continew.admin.etl.service.impl.SeaTunnelConfigRenderServiceImpl;
@@ -402,5 +403,110 @@ class SeaTunnelConfigRenderServiceTest {
         assertEquals("JOB_MT_source_1", sink1.path("plugin_input").asText());
         assertEquals("JOB_MT_source_2", sink2.path("plugin_input").asText());
         assertEquals("JOB_MT_source_3", sink3.path("plugin_input").asText());
+    }
+
+    /**
+     * 验证达梦目标的 schema save mode 不会触发 createDatabase
+     * <p>
+     * SeaTunnel 2.3.13 的 Jdbc sink 缺省 schema_save_mode=CREATE_SCHEMA_WHEN_NOT_EXIST，建表前会调用
+     * catalog.databaseExists，未命中即 createDatabase；而达梦 catalog 的 createDatabaseInternal 直接抛
+     * UnsupportedOperationException（API-09 Handle save mode failed）。达梦 schema 即用户，只能由平台 DDL
+     * 预先建好，故渲染结果不得出现任何会建库的取值。
+     * </p>
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldDisableCreateSchemaSaveModeForDamengSink() throws Exception {
+        Map<String, String> placeholders = defaultPlaceholders();
+        placeholders.put("sinkDbType", EtlDbTypeEnum.DAMENG.getValue());
+        placeholders.put("sinkSchema", "APP");
+
+        SeaTunnelConfigRenderService service =
+            new SeaTunnelConfigRenderServiceImpl(objectMapper, new EtlPluginProperties());
+        String rendered = service
+            .render("JOB_DM", 100L, 1, jdbcTemplateConfig(), null, null, null,
+                EtlSyncModeEnum.FULL, "app_banner", null, "app_banner", null, null, null, null,
+                null, placeholders, null, null, EtlWriteModeEnum.TRUNCATE_INSERT, "Jdbc");
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertEquals("IGNORE", sink.path("schema_save_mode").asText(),
+            "达梦 sink 不得保留会调用 createDatabase 的 schema save mode");
+        assertEquals("APP", sink.path("schema").asText(), "达梦 sink 应注入数据源 schema 供表存在性判断使用");
+        assertEquals("DROP_DATA", sink.path("data_save_mode").asText(), "数据保存模式不应受影响");
+    }
+
+    /**
+     * 验证达梦目标显式声明建库类 save mode 时同样被收敛为 IGNORE
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldOverrideCreateSchemaSaveModeDeclaredByDamengSink() throws Exception {
+        String config = """
+            {
+              "env": { "parallelism": 1 },
+              "source": [{
+                "plugin_name": "Jdbc",
+                "plugin_output": "source_table",
+                "url": "jdbc:mysql://127.0.0.1:3306/db",
+                "driver": "com.mysql.cj.jdbc.Driver",
+                "username": "root",
+                "password": "pwd",
+                "query": "SELECT * FROM t1"
+              }],
+              "sink": [{
+                "plugin_name": "Jdbc",
+                "plugin_input": "source_table",
+                "url": "jdbc:dm://127.0.0.1:5236/APP",
+                "driver": "dm.jdbc.driver.DmDriver",
+                "username": "SYSDBA",
+                "password": "pwd",
+                "database": "APP",
+                "table": "t1_sink",
+                "generate_sink_sql": true,
+                "schema_save_mode": "CREATE_SCHEMA_WHEN_NOT_EXIST"
+              }]
+            }
+            """;
+        Map<String, String> placeholders = defaultPlaceholders();
+        placeholders.put("sinkDbType", EtlDbTypeEnum.DAMENG.getValue());
+        placeholders.put("sinkSchema", "APP");
+
+        SeaTunnelConfigRenderService service =
+            new SeaTunnelConfigRenderServiceImpl(objectMapper, new EtlPluginProperties());
+        String rendered = service
+            .render("JOB_DM", 100L, 1, config, null, null, null, EtlSyncModeEnum.FULL, "t1", null,
+                "t1_sink", null, null, null, null, null, placeholders, null, null,
+                EtlWriteModeEnum.TRUNCATE_INSERT, "Jdbc");
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertEquals("IGNORE", sink.path("schema_save_mode").asText(),
+            "达梦 sink 显式声明的建库类 save mode 同样不可执行，应收敛为 IGNORE");
+    }
+
+    /**
+     * 验证非达梦目标（MySQL）的 save mode 渲染保持不变
+     *
+     * @throws Exception JSON 解析异常
+     */
+    @Test
+    void shouldKeepSaveModeUntouchedForNonDamengSink() throws Exception {
+        Map<String, String> placeholders = defaultPlaceholders();
+        placeholders.put("sinkDbType", EtlDbTypeEnum.MYSQL.getValue());
+        placeholders.put("sinkSchema", "");
+
+        SeaTunnelConfigRenderService service =
+            new SeaTunnelConfigRenderServiceImpl(objectMapper, new EtlPluginProperties());
+        String rendered = service
+            .render("JOB_MYSQL", 100L, 1, jdbcTemplateConfig(), null, null, null,
+                EtlSyncModeEnum.FULL, "app_banner", null, "app_banner", null, null, null, null,
+                null, placeholders, null, null, EtlWriteModeEnum.TRUNCATE_INSERT, "Jdbc");
+        JsonNode sink = objectMapper.readTree(rendered).path("sink").get(0);
+
+        assertTrue(sink.path("schema_save_mode").isMissingNode(),
+            "MySQL sink 不应被写入 schema_save_mode");
+        assertTrue(sink.path("schema").isMissingNode(), "MySQL sink 不应被注入 schema");
+        assertEquals("DROP_DATA", sink.path("data_save_mode").asText());
     }
 }

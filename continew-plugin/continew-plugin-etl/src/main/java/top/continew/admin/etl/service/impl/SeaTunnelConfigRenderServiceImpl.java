@@ -393,6 +393,11 @@ public class SeaTunnelConfigRenderServiceImpl implements SeaTunnelConfigRenderSe
                 && EtlDbTypeEnum.ORACLE.getValue().equalsIgnoreCase(sinkDbType)) {
                 jsonStr = ensureSinkDatabase(jsonStr, sinkSchema);
             }
+            // 达梦：catalog 不支持 createDatabase，建库类 save mode 一律收敛为 IGNORE
+            if (sinkDbType != null
+                && EtlDbTypeEnum.DAMENG.getValue().equalsIgnoreCase(sinkDbType)) {
+                jsonStr = applyDamengSchemaSaveMode(jsonStr);
+            }
             return jsonStr;
         } catch (JacksonException e) {
             throw new IllegalArgumentException("任务配置 JSON 无法解析", e);
@@ -1388,6 +1393,48 @@ public class SeaTunnelConfigRenderServiceImpl implements SeaTunnelConfigRenderSe
                     }
                     if (!schema.isBlank() && !schema.equals(sinkNode.path("database").asText(""))) {
                         sinkNode.put("database", schema);
+                        changed = true;
+                    }
+                }
+            }
+            return changed ? objectMapper.writeValueAsString(root) : configJson;
+        } catch (JacksonException e) {
+            // 解析失败不影响主流程，返回原配置
+            return configJson;
+        }
+    }
+
+    /**
+     * 收敛达梦 Jdbc sink 的 schema save mode，避免引擎调用不支持的建库操作
+     * <p>
+     * SeaTunnel 2.3.13 的 Jdbc sink 缺省 schema_save_mode=CREATE_SCHEMA_WHEN_NOT_EXIST，
+     * 建表前会调用 catalog.databaseExists，未命中即 createDatabase；达梦 catalog 的
+     * createDatabaseInternal 直接抛 UnsupportedOperationException，提交报
+     * API-09 Handle save mode failed。CREATE_SCHEMA_WHEN_NOT_EXIST 与 RECREATE_SCHEMA
+     * 两个取值都会走到该分支，而达梦 schema 即数据库用户，只能由平台 DDL 能力预先创建，
+     * 故统一收敛为 IGNORE；用户显式配置的 IGNORE、ERROR_WHEN_SCHEMA_NOT_EXIST 保持不变。
+     * </p>
+     *
+     * @param configJson 配置 JSON 字符串
+     * @return 收敛后的配置 JSON 字符串，解析失败时返回原值
+     */
+    private String applyDamengSchemaSaveMode(String configJson) {
+        try {
+            ObjectNode root = (ObjectNode) objectMapper.readTree(configJson);
+            JsonNode sinkArray = root.get("sink");
+            boolean changed = false;
+            if (sinkArray != null && sinkArray.isArray()) {
+                for (JsonNode item : sinkArray) {
+                    if (!item.isObject() || !"Jdbc".equalsIgnoreCase(item.path("plugin_name")
+                        .asText())) {
+                        continue;
+                    }
+                    ObjectNode sinkNode = (ObjectNode) item;
+                    String schemaSaveMode = sinkNode.path("schema_save_mode").asText("");
+                    if (schemaSaveMode.isBlank()
+                        || "CREATE_SCHEMA_WHEN_NOT_EXIST".equalsIgnoreCase(schemaSaveMode)
+                        || "RECREATE_SCHEMA".equalsIgnoreCase(schemaSaveMode)) {
+                        sinkNode.put("schema_save_mode", "IGNORE");
                         changed = true;
                     }
                 }

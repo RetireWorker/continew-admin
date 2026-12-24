@@ -633,7 +633,8 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
      * <p>
      * JDBC Sink: url=jdbcUrl, driver=driverClassName, username, password,
      * 额外加 database, table（从 config 中取）, generate_sink_sql=true；
-     * Oracle 场景 database 与 schema 同值（SeaTunnel 校验器与 save mode 均依赖该键存在且非空）
+     * Oracle 场景 database 与 schema 同值（SeaTunnel 校验器与 save mode 均依赖该键存在且非空）；
+     * 达梦场景注入 schema 并关闭建库类 save mode（达梦 catalog 不支持 createDatabase）
      * </p>
      *
      * @param pluginNode      SeaTunnel 插件配置节点
@@ -667,11 +668,11 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
                 String schema = (ds.getSchemaName() != null && !ds.getSchemaName().isBlank())
                     ? ds.getSchemaName() : ds.getUsername();
                 if (schema != null && !schema.isBlank()) {
-                    pluginNode.put("schema", normalizeOracleSchema(schema));
+                    pluginNode.put("schema", normalizeSchema(schema));
                 }
             } else if (!pluginNode.path("schema").asText("").isBlank()) {
                 // 用户显式配置的 schema 同样规整为大写，避免 save mode 误判表不存在
-                pluginNode.put("schema", normalizeOracleSchema(pluginNode.path("schema").asText()));
+                pluginNode.put("schema", normalizeSchema(pluginNode.path("schema").asText()));
             }
             // SeaTunnel 2.3.13 JDBC Sink：generate_sink_sql=true 时校验器强制要求 database 键存在，
             // 否则报 "Unable to create a sink for identifier 'Jdbc'"；且 save mode handler 依赖
@@ -699,6 +700,22 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
             if (ds.getDatabaseName() != null && !pluginNode.has("database")) {
                 pluginNode.put("database", ds.getDatabaseName());
             }
+        } else if (EtlDbTypeEnum.DAMENG == ds.getDbType()) {
+            // 达梦：save mode 的表存在性判断依赖 schema（all_tables.owner），且 catalog 不支持
+            // createDatabase，schema 缺失会误判表不存在并进入建库分支（API-09 Handle save mode failed）
+            if (!pluginNode.has("schema") || pluginNode.path("schema").asText("").isBlank()) {
+                String schema = (ds.getSchemaName() != null && !ds.getSchemaName().isBlank())
+                    ? ds.getSchemaName() : ds.getUsername();
+                if (schema != null && !schema.isBlank()) {
+                    pluginNode.put("schema", normalizeSchema(schema));
+                }
+            } else {
+                pluginNode.put("schema", normalizeSchema(pluginNode.path("schema").asText()));
+            }
+            applyDamengSchemaSaveMode(pluginNode);
+            if (ds.getDatabaseName() != null && !pluginNode.has("database")) {
+                pluginNode.put("database", ds.getDatabaseName());
+            }
         } else if (ds.getDatabaseName() != null && !pluginNode.has("database")) {
             pluginNode.put("database", ds.getDatabaseName());
         }
@@ -716,20 +733,40 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
     }
 
     /**
-     * 规整 Oracle schema：去除首尾空白与包裹双引号，并统一转大写
+     * 规整 Oracle/达梦 schema：去除首尾空白与包裹双引号，并统一转大写
      *
-     * <p>Oracle 数据字典（如 all_tables.owner）统一以大写存储未加引号的标识符，
-     * save mode 表存在性判断使用小写 schema 会匹配不到记录，误判表不存在而执行重建（ORA-00955）。</p>
+     * <p>Oracle/达梦数据字典（如 all_tables.owner）统一以大写存储未加引号的标识符，
+     * save mode 表存在性判断使用小写 schema 会匹配不到记录，误判表不存在而执行重建。</p>
      *
      * @param schema 原始 schema 值
      * @return 规整后的大写 schema
      */
-    private String normalizeOracleSchema(String schema) {
+    private String normalizeSchema(String schema) {
         String value = schema.trim();
         if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
             value = value.substring(1, value.length() - 1).trim();
         }
         return value.toUpperCase();
+    }
+
+    /**
+     * 收敛达梦 Sink 节点的 schema save mode，避免引擎调用不支持的建库操作
+     *
+     * <p>SeaTunnel 2.3.13 的 Jdbc sink 缺省 schema_save_mode=CREATE_SCHEMA_WHEN_NOT_EXIST，建表前会调用
+     * catalog.databaseExists，未命中即 createDatabase；达梦 catalog 的 createDatabaseInternal 直接抛
+     * UnsupportedOperationException，提交报 API-09 Handle save mode failed。CREATE_SCHEMA_WHEN_NOT_EXIST
+     * 与 RECREATE_SCHEMA 都会走到该分支，而达梦 schema 即数据库用户，只能由平台 DDL 能力预先创建，
+     * 故统一收敛为 IGNORE；用户显式配置的 IGNORE、ERROR_WHEN_SCHEMA_NOT_EXIST 保持不变。</p>
+     *
+     * @param pluginNode SeaTunnel 插件配置节点
+     */
+    private void applyDamengSchemaSaveMode(ObjectNode pluginNode) {
+        String schemaSaveMode = pluginNode.path("schema_save_mode").asText("");
+        if (schemaSaveMode.isBlank()
+            || "CREATE_SCHEMA_WHEN_NOT_EXIST".equalsIgnoreCase(schemaSaveMode)
+            || "RECREATE_SCHEMA".equalsIgnoreCase(schemaSaveMode)) {
+            pluginNode.put("schema_save_mode", "IGNORE");
+        }
     }
 
     /**

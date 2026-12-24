@@ -47,6 +47,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 import top.continew.admin.etl.client.SeaTunnelEngineClient;
 import top.continew.admin.etl.config.EtlPluginProperties;
+import top.continew.admin.etl.enums.EtlDbTypeEnum;
 import top.continew.admin.etl.enums.EtlInstanceStatusEnum;
 import top.continew.admin.etl.enums.EtlJobStatusEnum;
 import top.continew.admin.etl.enums.EtlTriggerTypeEnum;
@@ -261,6 +262,26 @@ class EtlJobServiceImplTest {
 
         assertEquals(EtlInstanceStatusEnum.FAILED, lastInstance.get().getStatus());
         verify(seaTunnelClient, never()).submitJob(any());
+    }
+
+    @Test
+    @DisplayName("达梦目标 schema 取数据源 schema 并按数据字典大写规整，其他库保持空串")
+    void shouldResolveSinkSchemaForSinkDatasource() {
+        EtlDataSourceDO dameng = new EtlDataSourceDO();
+        dameng.setDbType(EtlDbTypeEnum.DAMENG);
+        dameng.setSchemaName(" app ");
+        dameng.setUsername("SYSDBA");
+        assertEquals("APP",
+            ReflectionTestUtils.invokeMethod(jobService, "resolveSinkSchema", dameng));
+
+        dameng.setSchemaName("  ");
+        assertEquals("SYSDBA",
+            ReflectionTestUtils.invokeMethod(jobService, "resolveSinkSchema", dameng));
+
+        EtlDataSourceDO mysql = new EtlDataSourceDO();
+        mysql.setDbType(EtlDbTypeEnum.MYSQL);
+        mysql.setSchemaName("app");
+        assertEquals("", ReflectionTestUtils.invokeMethod(jobService, "resolveSinkSchema", mysql));
     }
 
     /**
