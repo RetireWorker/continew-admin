@@ -29,11 +29,14 @@ import top.continew.admin.etl.mapper.EtlDataSourceMapper;
 import top.continew.admin.etl.model.entity.EtlDataSourceDO;
 import top.continew.admin.etl.model.resp.DagValidationResult;
 import top.continew.admin.etl.service.DagConfigRenderService;
+import top.continew.starter.core.exception.BadRequestException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -135,9 +138,13 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
             // 构建 plugin_input 映射：targetNodeId -> [sourceNodeId 的 plugin_output, ...]
             // 一个节点可能有多条入边，SeaTunnel 支持 plugin_input 为数组
             Map<String, List<String>> pluginInputMap = new HashMap<>();
+            // 反向邻接：targetNodeId -> [sourceNodeId, ...]，用于定位 SINK 上游的 FieldMapper
+            Map<String, List<String>> upstreamNodeIds = new HashMap<>();
             for (EdgeInfo edge : edges) {
                 pluginInputMap.computeIfAbsent(edge.target, k -> new ArrayList<>())
                     .add(pluginOutputMap.get(edge.source));
+                upstreamNodeIds.computeIfAbsent(edge.target, k -> new ArrayList<>())
+                    .add(edge.source);
             }
 
             // 推断 job.mode：有 CDC Source 节点 -> STREAMING，否则 BATCH
@@ -172,6 +179,7 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
 
             // 预加载数据源缓存（避免重复查询同一个数据源）
             Map<Long, EtlDataSourceDO> dataSourceCache = new HashMap<>();
+            Map<String, FieldMapperOutput> fieldMapperOutputs = buildFieldMapperOutputs(nodes);
 
             for (String nodeId : topoOrder) {
                 JsonNode node = nodeMap.get(nodeId);
@@ -313,7 +321,9 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
                     }
                     case "SINK" -> {
                         injectSinkConnection(pluginNode, node, dataSourceCache);
-                        applySinkWriteMode(pluginNode, node);
+                        applySinkWriteMode(pluginNode, node,
+                            upstreamFieldMapperOutput(nodeId, upstreamNodeIds,
+                                fieldMapperOutputs));
                         sinkArray.add(pluginNode);
                         appendCredentialRef(credentialRefs, "sink", sinkArray.size() - 1, node);
                     }
@@ -323,6 +333,8 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
 
             return objectMapper.writeValueAsString(config);
         } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (BadRequestException e) {
             throw e;
         } catch (Exception e) {
             log.error("DAG 配置渲染失败", e);
@@ -777,49 +789,277 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
      * <li>writeMode=TRUNCATE: 加 data_save_mode=DROP_DATA</li>
      * </ul>
      *
-     * @param pluginNode SeaTunnel 插件配置节点
-     * @param dagNode    DAG 画布节点
+     * <p>UPSERT 的 primary_keys 需按上游 FieldMapper 的输出字段规整，详见
+     * {@link #resolvePrimaryKeys(List, FieldMapperOutput)}。</p>
+     *
+     * @param pluginNode     SeaTunnel 插件配置节点
+     * @param dagNode        DAG 画布节点
+     * @param upstreamOutput 上游 FieldMapper 的输出字段信息，上游不在渲染期可推断时为 null
      */
-    private void applySinkWriteMode(ObjectNode pluginNode, JsonNode dagNode) {
+    private void applySinkWriteMode(ObjectNode pluginNode,
+        JsonNode dagNode,
+        FieldMapperOutput upstreamOutput) {
         String writeMode =
             dagNode.path("writeMode").asText(dagNode.path("config").path("writeMode").asText(""));
         if ("UPSERT".equalsIgnoreCase(writeMode)) {
             if (!pluginNode.has("enable_upsert")) {
                 pluginNode.put("enable_upsert", true);
             }
-            // primary_keys 优先从顶层 primaryKeys（驼峰）取，其次从 config.primary_keys（下划线）取
-            // 前端字段映射中勾选主键后保存为 primaryKeys（逗号分隔字符串），需转为数组
-            if (!pluginNode.has("primary_keys")) {
-                String pkStr = dagNode.path("primaryKeys").asText("");
-                if (pkStr.isEmpty()) {
-                    pkStr = dagNode.path("config").path("primary_keys").asText("");
-                }
-                if (!pkStr.isEmpty()) {
-                    // 逗号分隔字符串转 JsonNode 数组
-                    String[] pkArray = pkStr.split(",");
-                    tools.jackson.databind.node.ArrayNode pkNode = pluginNode.arrayNode();
-                    for (String pk : pkArray) {
-                        String trimmed = pk.trim();
-                        if (!trimmed.isEmpty()) {
-                            pkNode.add(trimmed);
-                        }
-                    }
-                    if (pkNode.size() > 0) {
-                        pluginNode.set("primary_keys", pkNode);
-                    }
-                } else {
-                    // 兼容 config.primary_keys 已为数组的情况
-                    JsonNode pkArrayNode = dagNode.path("config").path("primary_keys");
-                    if (!pkArrayNode.isMissingNode() && pkArrayNode.isArray()) {
-                        pluginNode.set("primary_keys", pkArrayNode);
-                    }
-                }
+            List<String> primaryKeys = collectSinkPrimaryKeys(pluginNode, dagNode);
+            // 上游不是 FieldMapper 时无法在渲染期推断列名，保持连接器参数里的原样配置
+            boolean resolvable = upstreamOutput != null || !pluginNode.has("primary_keys");
+            if (!primaryKeys.isEmpty() && resolvable) {
+                ArrayNode pkNode = pluginNode.arrayNode();
+                resolvePrimaryKeys(primaryKeys, upstreamOutput).forEach(pkNode::add);
+                pluginNode.set("primary_keys", pkNode);
             }
         } else if ("TRUNCATE".equalsIgnoreCase(writeMode)) {
             if (!pluginNode.has("data_save_mode")) {
                 pluginNode.put("data_save_mode", "DROP_DATA");
             }
         }
+    }
+
+    /**
+     * 收集 SINK 节点上配置的主键字段
+     *
+     * <p>优先级：连接器参数中的 primary_keys → 顶层 primaryKeys（驼峰，前端「主键字段」输入框）
+     * → config.primary_keys（下划线，逗号分隔字符串或数组）。</p>
+     *
+     * @param pluginNode SeaTunnel 插件配置节点（已合并连接器参数）
+     * @param dagNode    DAG 画布节点
+     * @return 主键字段列表，未配置时为空列表
+     */
+    private List<String> collectSinkPrimaryKeys(ObjectNode pluginNode, JsonNode dagNode) {
+        JsonNode configured = pluginNode.path("primary_keys");
+        if (!configured.isMissingNode() && !configured.isNull()) {
+            return splitFieldNames(configured);
+        }
+        String pkStr = dagNode.path("primaryKeys").asText("");
+        if (pkStr.isEmpty()) {
+            pkStr = dagNode.path("config").path("primary_keys").asText("");
+        }
+        if (!pkStr.isEmpty()) {
+            return splitFieldNames(pkStr);
+        }
+        return splitFieldNames(dagNode.path("config").path("primary_keys"));
+    }
+
+    /**
+     * 把逗号分隔字符串或数组形式的字段配置拆成字段名列表
+     *
+     * @param node 字段配置节点
+     * @return 去掉空白项后的字段名列表
+     */
+    private List<String> splitFieldNames(JsonNode node) {
+        List<String> fieldNames = new ArrayList<>();
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                addFieldName(fieldNames, item.asText(""));
+            }
+        } else {
+            for (String item : node.asText("").split(",")) {
+                addFieldName(fieldNames, item);
+            }
+        }
+        return fieldNames;
+    }
+
+    /**
+     * 把逗号分隔的字段配置拆成字段名列表
+     *
+     * @param value 逗号分隔的字段名
+     * @return 去掉空白项后的字段名列表
+     */
+    private List<String> splitFieldNames(String value) {
+        List<String> fieldNames = new ArrayList<>();
+        for (String item : value.split(",")) {
+            addFieldName(fieldNames, item);
+        }
+        return fieldNames;
+    }
+
+    /**
+     * 追加去除首尾空白后的字段名，空白项忽略
+     *
+     * @param fieldNames 字段名列表
+     * @param value      单个字段配置
+     */
+    private void addFieldName(List<String> fieldNames, String value) {
+        String trimmed = value.trim();
+        if (!trimmed.isEmpty()) {
+            fieldNames.add(trimmed);
+        }
+    }
+
+    /**
+     * 规整 UPSERT 主键为上游 FieldMapper 输出的实际字段名
+     *
+     * <p>SeaTunnel 2.3.13 的 JdbcSink#createWriter 用 primary_keys 在行类型上 indexOf，行类型由
+     * FieldMapper 的输出列构成且区分大小写（达梦、Oracle 目标列统一大写）。用户在「主键字段」填源字段名
+     * 或小写名时，原样下发会在作业启动阶段抛 can't find field [xxx]，故按输出字段精确匹配、源字段名翻译、
+     * 忽略大小写匹配三级解析；仍无法解析说明该字段不会出现在目标行类型中，直接以
+     * {@link BadRequestException} 拒绝发布并列出可用字段，避免把必然报错的配置提交给引擎（UPSERT 无主键
+     * 时会静默退化为 INSERT 产生重复数据），同时让发布接口原样回显该消息而不是“服务器异常”。</p>
+     *
+     * <p>上游输出列不完整时（FieldMapper 画布节点只有 DEFAULT/CONSTANT/EXPRESSION 行，Sql 节点
+     * SELECT * 会把源表列透传下去），未命中已知列的主键无法判定真伪，保持用户原样配置。</p>
+     *
+     * @param primaryKeys    用户配置的主键字段
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息，为 null 时原样返回
+     * @return 规整后的主键字段
+     */
+    private List<String> resolvePrimaryKeys(List<String> primaryKeys,
+        FieldMapperOutput upstreamOutput) {
+        if (upstreamOutput == null) {
+            return primaryKeys;
+        }
+        List<String> resolved = new ArrayList<>(primaryKeys.size());
+        for (String primaryKey : primaryKeys) {
+            String column = matchOutputColumn(primaryKey, upstreamOutput);
+            if (column == null) {
+                column = requireOutputColumn(primaryKey, upstreamOutput);
+            }
+            if (!resolved.contains(column)) {
+                resolved.add(column);
+            }
+        }
+        return resolved;
+    }
+
+    /**
+     * 解析主键在输出中的实际列名，解析不到时按输出列是否完整决定放行或拒绝
+     *
+     * @param primaryKey     用户配置的主键字段
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息
+     * @return 输出的实际列名
+     */
+    private String requireOutputColumn(String primaryKey, FieldMapperOutput upstreamOutput) {
+        if (!upstreamOutput.exact()) {
+            return primaryKey;
+        }
+        throw new BadRequestException("SINK 主键字段 [" + primaryKey
+            + "] 不在上游字段映射的输出中，UPSERT 要求主键字段与 FieldMapper 输出的字段名一致，可用字段："
+            + String.join(", ", upstreamOutput.columns()));
+    }
+
+    /**
+     * 把主键字段解析为 FieldMapper 输出的实际字段名
+     *
+     * @param primaryKey     用户配置的主键字段
+     * @param upstreamOutput 上游 FieldMapper 画布节点的输出字段信息
+     * @return 输出的实际字段名，无法唯一确定时返回 null
+     */
+    private String matchOutputColumn(String primaryKey, FieldMapperOutput upstreamOutput) {
+        Set<String> columns = upstreamOutput.columns();
+        if (columns.contains(primaryKey)) {
+            return primaryKey;
+        }
+        String translated = upstreamOutput.sourceToTarget().get(primaryKey);
+        if (translated != null) {
+            return columns.contains(translated) ? translated : null;
+        }
+        Set<String> candidates = new LinkedHashSet<>();
+        for (String column : columns) {
+            if (column.equalsIgnoreCase(primaryKey)) {
+                candidates.add(column);
+            }
+        }
+        if (candidates.isEmpty()) {
+            for (Map.Entry<String, String> entry : upstreamOutput.sourceToTarget().entrySet()) {
+                if (entry.getKey().equalsIgnoreCase(primaryKey) && columns.contains(entry
+                    .getValue())) {
+                    candidates.add(entry.getValue());
+                }
+            }
+        }
+        return candidates.size() == 1 ? candidates.iterator().next() : null;
+    }
+
+    /**
+     * 构建各 FieldMapper 画布节点的输出字段信息
+     *
+     * <p>画布节点按 [FieldMapper, Sql, Replace…] 顺序链式渲染：FieldMapper 只输出 field_mapper 中的字段
+     * （投影，未映射列不保留），AUTO/MANUAL 行按 sourceField → targetField 生成该映射；DEFAULT/CONSTANT
+     * 一定产生列，EXPRESSION 仅在表达式非空时由 Sql 节点以 SELECT * 追加该列。同 sourceField 的多行映射
+     * 由 ObjectNode.put 后者覆盖前者，故列集合取最终生效映射的 value，避免集合大于实际 field_mapper。
+     * 没有 AUTO/MANUAL 行时节点只渲染 Sql（SELECT * 透传源表列），输出列无法在渲染期穷举。</p>
+     *
+     * @param nodes DAG 节点列表
+     * @return nodeId -> 输出字段信息；没有任何可推断字段的节点不收录
+     */
+    private Map<String, FieldMapperOutput> buildFieldMapperOutputs(List<JsonNode> nodes) {
+        Map<String, FieldMapperOutput> outputs = new HashMap<>();
+        for (JsonNode node : nodes) {
+            if (!"TRANSFORM".equals(node.path("kind").asText())
+                || !"FieldMapper".equals(node.path("pluginName").asText())) {
+                continue;
+            }
+            JsonNode fieldMappings = node.path("fieldMappings");
+            if (!fieldMappings.isArray() || fieldMappings.isEmpty()) {
+                continue;
+            }
+            Map<String, String> sourceToTarget = new LinkedHashMap<>();
+            Set<String> addedColumns = new LinkedHashSet<>();
+            for (JsonNode item : fieldMappings) {
+                String type = item.path("type").asText("AUTO");
+                String sourceField = item.path("sourceField").asText("");
+                String targetField = item.path("targetField").asText("");
+                switch (type) {
+                    case "AUTO", "MANUAL" -> {
+                        if (!sourceField.isEmpty() && !targetField.isEmpty()) {
+                            sourceToTarget.put(sourceField, targetField);
+                        }
+                    }
+                    case "DEFAULT", "CONSTANT" -> addColumn(addedColumns, targetField);
+                    case "EXPRESSION" -> {
+                        // 与渲染侧同条件：空表达式不会生成 Sql 列
+                        if (!item.path("expression").asText("").isEmpty()) {
+                            addColumn(addedColumns, targetField);
+                        }
+                    }
+                    default -> {
+                        /* REPLACE 不产生新列，列名沿用上游 */ }
+                }
+            }
+            Set<String> columns = new LinkedHashSet<>(sourceToTarget.values());
+            columns.addAll(addedColumns);
+            if (!columns.isEmpty()) {
+                outputs.put(node.path("id").asText(), new FieldMapperOutput(columns,
+                    sourceToTarget, !sourceToTarget.isEmpty()));
+            }
+        }
+        return outputs;
+    }
+
+    /**
+     * 追加非空的目标列名
+     *
+     * @param columns     输出列集合
+     * @param targetField 目标字段名
+     */
+    private void addColumn(Set<String> columns, String targetField) {
+        if (!targetField.isEmpty()) {
+            columns.add(targetField);
+        }
+    }
+
+    /**
+     * 取 SINK 唯一上游节点的 FieldMapper 输出字段信息
+     *
+     * @param nodeId              SINK 节点 ID
+     * @param upstreamNodeIds     targetNodeId -> [sourceNodeId, ...]
+     * @param fieldMapperOutputs  FieldMapper 节点的输出字段信息
+     * @return 上游 FieldMapper 的输出字段信息；上游不是唯一节点或不是 FieldMapper 时返回 null
+     */
+    private FieldMapperOutput upstreamFieldMapperOutput(String nodeId,
+        Map<String, List<String>> upstreamNodeIds,
+        Map<String, FieldMapperOutput> fieldMapperOutputs) {
+        List<String> upstreamIds = upstreamNodeIds.get(nodeId);
+        if (upstreamIds == null || upstreamIds.size() != 1) {
+            return null;
+        }
+        return fieldMapperOutputs.get(upstreamIds.get(0));
     }
 
     /**
@@ -983,5 +1223,16 @@ public class DagConfigRenderServiceImpl implements DagConfigRenderService {
      * @param target 目标节点 ID
      */
     private record EdgeInfo(String id, String source, String target) {
+    }
+
+    /**
+     * FieldMapper 画布节点（含后续 Sql/Replace 链）的输出字段信息
+     *
+     * @param columns        转换后实际输出的字段名
+     * @param sourceToTarget 最终生效的源字段 -> 目标字段映射
+     * @param exact          columns 是否为完整输出列（false 表示结果中还含 Sql 节点透传的源表列）
+     */
+    private record FieldMapperOutput(Set<String> columns, Map<String, String> sourceToTarget,
+        boolean exact) {
     }
 }
